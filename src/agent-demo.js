@@ -12,7 +12,7 @@ import { createStellarVerifier } from './stellar-pay.js';
 import { createReceiptLog } from './receipts.js';
 import { createRateDesk } from './rates.js';
 import { readPrice } from './reflector.js';
-import { buy } from './agent.js';
+import { buy, explainChoice } from './agent.js';
 import { assetKey } from './assets.js';
 
 const PORT = Number(process.env.AGENT_DEMO_PORT || 8792);
@@ -76,6 +76,16 @@ try {
 
   const dry = await buy(`${base}/v1/market/ETH`, { budgetUsd: 0.15, rates, held, maxUsd: 0.15 });
   console.log(`QUOTE    /v1/market/ETH -> would pay ${dry.wouldPay?.amount} ${dry.wouldPay?.asset} (~$${dry.wouldPay?.usd.toFixed(4)})`);
+
+  // The same decision, with its reasons: a small budget and an empty wallet are
+  // the two refusals a judge should be able to see rather than infer.
+  const challenge = await (await fetch(`${base}/v1/deep/BTC`)).json();
+  const poor = explainChoice(challenge.accepts, { budgetUsd: 0.05, rates, held, maxUsd: 0.15 });
+  console.log(`DECIDE   /v1/deep/BTC with $0.05 left -> ${poor.chosen ? 'buy' : 'refuse'}`);
+  for (const r of poor.refusals) console.log(`         refused ${r.asset}: ${r.reason}${r.usd ? ` ($${r.usd} > $${r.budgetUsd ?? r.ceilingUsd})` : ''}`);
+
+  const broken = explainChoice(challenge.accepts, { budgetUsd: 1, rates, held: new Set(), maxUsd: 1 });
+  for (const r of broken.refusals) console.log(`         refused ${r.asset}: ${r.reason}`);
 
   const stats = await (await fetch(`${base}/stats`)).json();
   console.log(`STATS    ${stats.calls} paid call(s), $${stats.usdTotal.toFixed(4)}`);

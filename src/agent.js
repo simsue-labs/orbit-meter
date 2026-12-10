@@ -28,28 +28,63 @@ export function parseAcceptAsset(entry) {
  *   - refuses anything above its per-call ceiling or left in the budget
  *   - returns the cheapest, so a small budget buys the most calls
  */
-export function chooseAccept(accepts = [], { budgetUsd = Infinity, rates = {}, held = null, maxUsd = DEFAULT_MAX_USD } = {}) {
-  const priced = [];
+export function chooseAccept(accepts = [], opts = {}) {
+  return explainChoice(accepts, opts).chosen;
+}
+
+/**
+ * The same decision, with its reasons kept.
+ *
+ * An agent that silently buys the cheapest thing it can afford is hard to audit:
+ * "why did it refuse the USDC price?" has no answer in a boolean. Every menu entry
+ * that is not chosen gets a named reason, so a demo (and a judge) can see the
+ * budget working:
+ *
+ *   bad_asset       — the challenge named an asset that cannot be parsed
+ *   asset_not_held  — the agent holds no such asset, so it could not pay it
+ *   no_rate         — the agent has no USD rate for that asset, so it cannot price it
+ *   too_expensive   — above the agent's own per-call ceiling
+ *   over_budget     — affordable in principle, but the remaining budget is smaller
+ */
+export function explainChoice(
+  accepts = [],
+  { budgetUsd = Infinity, rates = {}, held = null, maxUsd = DEFAULT_MAX_USD } = {},
+) {
+  const candidates = [];
+  const refusals = [];
   for (const entry of accepts) {
     let asset;
     try {
       asset = parseAcceptAsset(entry);
     } catch {
+      refusals.push({ asset: entry && entry.asset, reason: 'bad_asset' });
       continue;
     }
     const key = assetKey(asset);
-    if (held && !held.has(key)) continue;
+    if (held && !held.has(key)) {
+      refusals.push({ asset: key, reason: 'asset_not_held' });
+      continue;
+    }
     const amountStr = String(entry.maxAmountRequired ?? '');
     const amount = Number(amountStr);
     const rate = rates[assetLabel(asset)];
-    if (!Number.isFinite(amount) || !Number.isFinite(rate)) continue;
+    if (!Number.isFinite(amount) || !Number.isFinite(rate)) {
+      refusals.push({ asset: key, reason: 'no_rate' });
+      continue;
+    }
     const usd = amount * rate;
-    if (usd > maxUsd + 1e-9) continue;
-    if (usd > budgetUsd + 1e-9) continue;
-    priced.push({ entry, asset, amount, amountStr, usd });
+    if (usd > maxUsd + 1e-9) {
+      refusals.push({ asset: key, reason: 'too_expensive', usd: Number(usd.toFixed(6)), ceilingUsd: maxUsd });
+      continue;
+    }
+    if (usd > budgetUsd + 1e-9) {
+      refusals.push({ asset: key, reason: 'over_budget', usd: Number(usd.toFixed(6)), budgetUsd });
+      continue;
+    }
+    candidates.push({ entry, asset, amount, amountStr, usd });
   }
-  priced.sort((a, b) => a.usd - b.usd);
-  return priced[0] || null;
+  candidates.sort((a, b) => a.usd - b.usd);
+  return { chosen: candidates[0] || null, candidates, refusals };
 }
 
 const paidHeader = (txHash, memo, asset) =>

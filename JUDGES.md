@@ -8,7 +8,7 @@ to be taken on trust. Every link is public and every number is reproducible offl
 ```bash
 git clone https://github.com/simsue-labs/orbit-meter && cd orbit-meter
 npm ci
-npm test        # 130 tests, no network, no keys — ~9 s
+npm test        # 134 tests, no network, no keys — ~9 s
 npm run demo    # a real payment on Stellar testnet, then the refusals
 ```
 
@@ -71,7 +71,7 @@ yet) is in `README.md §Status`.
 
 ## 4. Code quality (20) — would another developer trust it and build on it?
 
-- 130 offline tests (`test/`), CI on Node 20 and 22 plus a Rust/wasm contract job
+- 134 offline tests (`test/`), CI on Node 20 and 22 plus a Rust/wasm contract job
   (`.github/workflows/`), and a fresh clone passes with two commands.
 - The verifier's acceptance table is written out in `README.md §How it works`, one row per
   check and why it exists — the code follows the table, not the other way round.

@@ -548,3 +548,58 @@ test('a huge amount is compared as an integer, not a float', () => {
   assert.equal(toStroops('9007199254740993.0000000'), 90071992547409930000000n);
   assert.ok(toStroops('9007199254740993.0000000') > toStroops('9007199254740992.0000000'));
 });
+
+// ---- the agent's reasons, not just its choice ------------------------------
+
+import { explainChoice } from '../src/agent.js';
+
+test('every price the agent refuses gets a named reason', () => {
+  const accepts = [
+    { asset: 'native', maxAmountRequired: '0.5', extra: {} },
+    { asset: 'TUSDC:GISSUER', maxAmountRequired: '1', extra: {} },
+    { asset: 'WEIRD', maxAmountRequired: '1', extra: {} },
+  ];
+  const rates = { XLM: 0.1, TUSDC: 1 };
+  const { chosen, refusals } = explainChoice(accepts, { budgetUsd: 0.08, rates, maxUsd: 1 });
+  // 0.5 XLM at $0.10 is $0.05, which fits $0.08 — so the XLM leg is bought…
+  assert.equal(chosen.asset.type, 'native');
+  // …while the $1 TUSDC leg is over the remaining budget and WEIRD cannot be parsed.
+  assert.deepEqual(refusals.map((r) => r.reason).sort(), ['bad_asset', 'over_budget']);
+});
+
+test('a per-call ceiling and a remaining budget are different refusals', () => {
+  const accepts = [{ asset: 'native', maxAmountRequired: '2' }]; // $0.20 at XLM $0.10
+  const rates = { XLM: 0.1 };
+  const ceiling = explainChoice(accepts, { budgetUsd: 1, rates, maxUsd: 0.15 });
+  assert.equal(ceiling.refusals[0].reason, 'too_expensive');
+  assert.equal(ceiling.refusals[0].ceilingUsd, 0.15);
+  const budget = explainChoice(accepts, { budgetUsd: 0.15, rates, maxUsd: 1 });
+  assert.equal(budget.refusals[0].reason, 'over_budget');
+  assert.equal(budget.refusals[0].budgetUsd, 0.15);
+});
+
+test('an asset the agent does not hold, or cannot price, is refused by name', () => {
+  const accepts = [
+    { asset: 'native', maxAmountRequired: '0.1' },
+    { asset: 'TUSDC:GISSUER', maxAmountRequired: '0.1' },
+    { asset: 'EURC:GISSUER2', maxAmountRequired: '0.1' },
+  ];
+  const { chosen, refusals } = explainChoice(accepts, {
+    budgetUsd: 1,
+    rates: { XLM: 0.1, TUSDC: 1 },
+    held: new Set(['native']),
+    maxUsd: 1,
+  });
+  assert.equal(chosen.asset.type, 'native');
+  assert.deepEqual(refusals.map((r) => r.reason).sort(), ['asset_not_held', 'asset_not_held']);
+});
+
+test('the cheapest affordable price wins, and the rest are kept as candidates', () => {
+  const accepts = [
+    { asset: 'native', maxAmountRequired: '1' },
+    { asset: 'TUSDC:GISSUER', maxAmountRequired: '0.05' },
+  ];
+  const { chosen, candidates } = explainChoice(accepts, { budgetUsd: 1, rates: { XLM: 0.1, TUSDC: 1 }, maxUsd: 1 });
+  assert.equal(chosen.asset.symbol, 'TUSDC');
+  assert.equal(candidates.length, 2);
+});
