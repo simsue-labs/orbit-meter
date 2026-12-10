@@ -563,7 +563,10 @@ src/rates.js           USD rates: on-chain oracle, then public feed, then a labe
 src/market.js          the paid resource's data: public spot stats, cached, labelled, never invented
 src/reflector.js       reads XLM/USD from Reflector's SEP-40 contract by simulation
 src/receipt-book.js    writes each served call into the on-chain receipt book (per asset)
-src/network-index.js   decodes orbit/receipt contract events and aggregates the network
+src/quote-registry.js  where a price lives until it is paid: a local book, and the Soroban book
+src/webhook.js         signs and retries the "call settled" POST a shop needs
+src/webhook-queue.js   keeps an undelivered receipt in a file across a restart
+src/network-index.js   decodes orbit/receipt and orbit/quote_* events and aggregates the network
 src/network-page.js    the network tracker page (built from the index, no framework)
 contracts/orbit-receipt/  Rust/Soroban receipt book (the public tally)
 src/meter.js           HTTP 402 server, quote menu, receipt store, /stats, dashboard
@@ -579,11 +582,18 @@ scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
 scripts/verify-contract.js  check the receipt book's rules against the live contract
+scripts/anchor-quote.js     deploy a v3 book and print the five quote outcomes
+scripts/verify-quote.js     re-check one call (or --all) against the committed price
+scripts/cross-book.js       show a quote from one book is unknown in another
+scripts/webhooks-flush.js   re-deliver settlement receipts a shop has not confirmed
 scripts/index-network.js    build the public network tracker from chain events
 scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-merchant index)
 scripts/facilitator-demo.js  live testnet proof of verify + settle (quote-bound and stateless)
 examples/merchant-without-horizon/  a shop with no Stellar code, settling through the facilitator
 examples/static-shop/  a shop that is one HTML file, buying over CORS (and its headless twin)
+examples/webhook-shop/ a shop with no Stellar code that receives a signed settlement
+ARCHITECTURE.md        trust boundaries and the failure mode table
+JUDGES.md              the four judging questions, mapped to files, commands and tx hashes
 test/                  104 offline tests
 ```
 
