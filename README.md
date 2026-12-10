@@ -224,7 +224,7 @@ UNDERPAY asked 0.8401153 XLM, sent 0.8401152 -> http 402 "underpaid:0.8401152"
 STATS    15 paid calls, $2.5500, 1 payer(s)
 ```
 
-`npm run audit` re-reads every one of those receipts from Horizon — **15/15 confirmed**
+`npm run audit` re-reads every one of those receipts from Horizon — **21/21 confirmed**
 (2026-12-11 03:10 KST), so the table on the dashboard is not taken on trust.
 
 XLM payment: <https://stellar.expert/explorer/testnet/tx/ffe99c3689c7b26cd415c95dc0e200fa062b1af725cf739dfbc479cd38496b60>
@@ -483,7 +483,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 138/138 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 15/15 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 13 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 138/138 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 21/21 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 6 paid calls across two independent merchants plus 61 committed prices (5 settled) |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |

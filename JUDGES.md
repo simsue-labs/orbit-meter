@@ -21,7 +21,7 @@ Other entry points, all real: `npm run facilitator` (quote/verify/settle as a se
 `npm run example:static-shop` (a shop that is one HTML file, buying over CORS),
 `npm run example:merchant` (a merchant with no Horizon client), `npm run agent` (a buyer with a
 budget), `npm run network` (the tracker, re-indexed from contract events), `npm run audit`
-(every receipt re-read from Horizon — last run: 15/15 OK), `npm run quote:anchor` (a price
+(every receipt re-read from Horizon — last run: 21/21 OK), `npm run quote:anchor` (a price
 committed on chain, then a refusal for a cheaper payment and a booked receipt for the exact one).
 
 **Not finished, said plainly**: the demo runs on testnet, not mainnet; the static shop hides
