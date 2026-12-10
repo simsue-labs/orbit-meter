@@ -17,6 +17,7 @@ import { assetKey, assetLabel, quoteOptions } from './assets.js';
 import { summarize, hourlySeries } from './receipts.js';
 import { renderDashboard } from './dashboard.js';
 import { createFacilitator } from './facilitator.js';
+import { createSorobanQuoteBook, describeRefusal } from './quote-registry.js';
 
 const QUOTE_TTL_MS = Number(process.env.QUOTE_TTL_MS || 5 * 60 * 1000);
 const RECEIPT_TTL_MS = Number(process.env.RECEIPT_TTL_MS || 24 * 60 * 60 * 1000);
@@ -167,7 +168,7 @@ export function pickOption(options, named) {
   return { ok: true, option: found };
 }
 
-export async function verifyPayment(header, { resource, quotes, receipts, verifier, payee }) {
+export async function verifyPayment(header, { resource, quotes, receipts, verifier, payee, quoteBook = null }) {
   if (!header) return { ok: false, reason: 'payment_required' };
   let payload;
   try {
@@ -189,6 +190,21 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
 
   const picked = pickOption(quote.options, namedAsset);
   if (!picked.ok) return { ok: false, reason: picked.reason };
+
+  // The price the buyer holds is checked against the chain before Horizon is asked
+  // anything: if it was never committed, or no longer matches, there is no point
+  // spending a verification call on it (and no risk of serving a swapped price).
+  if (quoteBook && picked.option) {
+    const anchored = await quoteBook.check({
+      nonce: memo,
+      resource,
+      asset: picked.option.asset,
+      amountStroops: picked.option.priceStroops,
+    });
+    if (!anchored.ok) {
+      return { ok: false, reason: anchored.reason, detail: describeRefusal(anchored) };
+    }
+  }
 
   const reserved = receipts.reserve(txHash, resource);
   if (!reserved.ok) return { ok: false, reason: reserved.reason };
@@ -221,6 +237,27 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
     return { ok: false, reason: verdict.reason };
   }
   const option = picked.option || quote.options.find((o) => assetKey(o.asset) === assetKey(verdict.receipt.asset));
+
+  // The money is real (Horizon said so). Book it against the very quote the buyer
+  // paid, on chain, and burn the quote so it cannot pay for a second call. A chain
+  // outage does not fail a paid call: the receipt is served with `chainQuote: null`
+  // and the failure is logged, because the buyer has already parted with money.
+  let chain = null;
+  if (quoteBook) {
+    chain = await quoteBook.settle({
+      nonce: memo,
+      resource,
+      asset: option.asset,
+      amountStroops: verdict.receipt.amountStroops,
+      payer: verdict.receipt.from,
+      ledger: verdict.receipt.ledger,
+    });
+    if (!chain.ok && chain.reason !== 'chain_unavailable') {
+      receipts.release(txHash);
+      return { ok: false, reason: chain.reason, detail: describeRefusal(chain) };
+    }
+  }
+
   receipts.commit(txHash);
   quotes.consume(memo);
   return {
@@ -238,6 +275,9 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
       resource,
       assetLabel: assetLabel(option.asset),
       usd: option.usd,
+      // The ledger entry that says what this call cost, if the price was
+      // committed on chain. A buyer or an auditor can read it without us.
+      chainQuote: chain && chain.ok ? { entry: chain.entry, txHash: chain.txHash, mode: chain.mode } : null,
     },
   };
 }
@@ -262,6 +302,11 @@ export function createServer({
   offers = null,
   rateDesk = null,
   receiptBook = null,
+  // Where a quoted price lives until it is paid. `null` keeps the quote in this
+  // process only (v1 behaviour). Pass a book from src/quote-registry.js to put the
+  // price on chain before the 402 goes out — then a restart cannot lose it, another
+  // process can honour it, and a buyer can read it without trusting this server.
+  quoteBook = null,
   usdPrice = 0.1,
   usdPremiumPrice = 0.25,
   receiptLog = null,
@@ -384,6 +429,7 @@ export function createServer({
         accepts: optionsFor('market').map((o) => ({ asset: assetLabel(o.asset), amount: o.amount })),
         rates: rateDesk ? rateDesk.rates() : undefined,
         market: market ? market.describe() : { source: 'illustrative' },
+        quoteBook: quoteBook ? { mode: quoteBook.kind, merchant: quoteBook.merchant || null } : { mode: 'process' },
         facilitator: { supported: '/facilitator/supported', quote: '/facilitator/quote', verify: '/facilitator/verify', settle: '/facilitator/settle' },
       }, corsFor(req));
     }
@@ -450,12 +496,31 @@ export function createServer({
     const tier = m[1];
     const options = optionsFor(tier);
 
-    const verdict = await verifyPayment(req.headers['x-payment'], { resource, quotes, receipts, verifier, payee });
+    const verdict = await verifyPayment(req.headers['x-payment'], {
+      resource,
+      quotes,
+      receipts,
+      verifier,
+      payee,
+      quoteBook,
+    });
 
     if (!verdict.ok) {
       if (verdict.reason !== 'payment_required') log(`[meter] reject: ${verdict.reason}`);
       const memo = quotes.issue({ resource, options });
       const terms = challenge({ resource, options, payTo: payee, memo });
+      // Commit the price before the buyer is told what it is. If the commit fails,
+      // the challenge still goes out (the quote lives in this process, as in v1),
+      // but the log says so — and a buyer that checks the chain will see nothing.
+      if (quoteBook) {
+        const issued = quotes.peek(memo);
+        // The store prices every menu entry in stroops; that is the number the
+        // chain commits, so the quote and its on-chain copy cannot disagree.
+        const priced = issued.ok ? issued.quote.options : options;
+        const expiresAt = issued.ok ? issued.quote.expiresAt : now() + QUOTE_TTL_MS;
+        const opened = await quoteBook.open({ nonce: memo, resource, options: priced, expiresAt });
+        if (!opened.ok) log(`[quote-book] challenge ${memo} not on chain: ${opened.reason}`);
+      }
       // The body is the primary channel (readable with curl); the same terms ride
       // along in a PAYMENT-REQUIRED header for clients that speak the x402 v2
       // header style. Both describe exactly one quote, so they cannot disagree.
@@ -464,6 +529,9 @@ export function createServer({
         {
           ...terms,
           error: verdict.reason === 'payment_required' ? undefined : verdict.reason,
+          // When the refusal has a sentence explaining itself (a swapped or
+          // missing committed price), the buyer gets it instead of a bare code.
+          detail: verdict.detail,
         },
         {
           'www-authenticate': 'Payment realm="orbit-meter", scheme="stellar"',
@@ -499,6 +567,7 @@ export function createServer({
         usd: receipt.usd,
         payer: receipt.from,
         ledger: receipt.ledger,
+        chainQuote: receipt.chainQuote,
       });
     }
 
@@ -511,6 +580,9 @@ export function createServer({
         ledger: receipt.ledger,
         confirmations: receipt.confirmations,
         from: receipt.from,
+        // Where the price was committed, if it was: the ledger entry a buyer or
+        // an auditor can read without asking this server to remember anything.
+        chainQuote: receipt.chainQuote,
     };
     // x402 v2 style: the settlement receipt travels in a header as well, so a
     // client can log it without parsing the body.

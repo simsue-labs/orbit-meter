@@ -8,7 +8,7 @@ to be taken on trust. Every link is public and every number is reproducible offl
 ```bash
 git clone https://github.com/simsue-labs/orbit-meter && cd orbit-meter
 npm ci
-npm test        # 104 tests, no network, no keys — ~9 s
+npm test        # 116 tests, no network, no keys — ~9 s
 npm run demo    # a real payment on Stellar testnet, then the refusals
 ```
 
@@ -21,7 +21,8 @@ Other entry points, all real: `npm run facilitator` (quote/verify/settle as a se
 `npm run example:static-shop` (a shop that is one HTML file, buying over CORS),
 `npm run example:merchant` (a merchant with no Horizon client), `npm run agent` (a buyer with a
 budget), `npm run network` (the tracker, re-indexed from contract events), `npm run audit`
-(every receipt re-read from Horizon — last run: 15/15 OK).
+(every receipt re-read from Horizon — last run: 15/15 OK), `npm run quote:anchor` (a price
+committed on chain, then a refusal for a cheaper payment and a booked receipt for the exact one).
 
 **Not finished, said plainly**: the demo runs on testnet, not mainnet; the static shop hides
 nothing (its content is in the page — it proves "no server", not "secret content"); there are
@@ -29,6 +30,15 @@ no paying customers yet.
 
 ## 2. Innovation (25) — new for Stellar, or a real twist?
 
+- **The price is on chain before you pay.** `open_quote` writes the price before the 402 goes
+  out; `settle_quote` books the call only if the payment matches that quote exactly and then
+  burns it, so a merchant cannot take a cheaper payment and book it as the quoted price, and a
+  buyer never has to trust the server's memory. Live on testnet
+  (`CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5`): open
+  `bf4a5589d6e3a27a996286106f4d7d47c87be855c76756eafd4d11edc1582e84`, a one-stroop-short settle
+  refused (contract error 7), the exact settle
+  `1829dd627f6c6335bdadd59bbb11e266d08b1d9faaed2dbdb511f4e2b6d0c606` booking `calls 1`, and the
+  same quote refused afterwards (error 8). `npm run quote:anchor` reproduces it.
 - **The payment is the receipt.** The quote's 28-byte memo rides in the payment and is checked
   against the chain; a receipt is bound to one resource and one use, so it cannot be replayed
   or moved to a pricier endpoint (`src/stellar-pay.js`).
@@ -53,7 +63,7 @@ yet) is in `README.md §Status`.
 
 ## 4. Code quality (20) — would another developer trust it and build on it?
 
-- 104 offline tests (`test/`), CI on Node 20 and 22 plus a Rust/wasm contract job
+- 116 offline tests (`test/`), CI on Node 20 and 22 plus a Rust/wasm contract job
   (`.github/workflows/`), and a fresh clone passes with two commands.
 - The verifier's acceptance table is written out in `README.md §How it works`, one row per
   check and why it exists — the code follows the table, not the other way round.
