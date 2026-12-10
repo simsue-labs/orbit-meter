@@ -242,6 +242,8 @@ rounding (never undercharges), the receipt log surviving a reload, HTML escaping
 dashboard, and the rate desk (live rate wins, a failed feed keeps the labelled fallback, the
 cache only refreshes when stale).
 
+- **One-page pitch** (who pays, unit economics, what is unproven): [PITCH.md](PITCH.md)
+
 ## How this maps to the judging
 
 | Criterion | Where to look |
