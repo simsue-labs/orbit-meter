@@ -193,6 +193,9 @@ UNDERPAY asked 0.8401153 XLM, sent 0.8401152 -> http 402 "underpaid:0.8401152"
 STATS    15 paid calls, $2.5500, 1 payer(s)
 ```
 
+`npm run audit` re-reads every one of those receipts from Horizon — **15/15 confirmed**
+(2026-12-11 03:10 KST), so the table on the dashboard is not taken on trust.
+
 XLM payment: <https://stellar.expert/explorer/testnet/tx/ffe99c3689c7b26cd415c95dc0e200fa062b1af725cf739dfbc479cd38496b60>
 (ledger 6180316) · TUSDC payment: <https://stellar.expert/explorer/testnet/tx/9da4fd5cb3d5eac6123713f97ad37d24e5211c837446b083fc2e80c48a51f016>
 (ledger 6180318).
