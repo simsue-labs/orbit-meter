@@ -89,6 +89,9 @@ Three things follow, and they are the point of this repo:
 5. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
    and the dashboard are computed from it, and `npm run audit` re-reads every line from
    Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
+   A price is a fact about the book that opened it: `npm run books:cross` deploys a second v3
+   book with a different merchant key, opens a quote in the first, and shows the second answering
+   `unknown` and refusing to settle it (contract error 4, `QuoteUnknown`; book B's totals stay 0).
    To check one call end to end — payment, committed price, quote state, settle transaction —
    `npm run quotes -- --memo <nonce>` (or `-- --all` for every receipt that has one) prints all four and exits non-zero if they disagree.
 6. **The shop needs no Stellar code.** A settle can name a `webhookUrl`; the facilitator posts

@@ -47,6 +47,9 @@ no paying customers yet.
   refused (contract error 7), the exact settle
   `1829dd627f6c6335bdadd59bbb11e266d08b1d9faaed2dbdb511f4e2b6d0c606` booking `calls 1`, and the
   same quote refused afterwards (error 8). `npm run quote:anchor` reproduces it.
+- **A price belongs to one book.** `npm run books:cross` deploys a second v3 book under a different
+  merchant key and shows that a quote opened in the first reads `unknown` there and cannot be
+  settled (contract error 4), so merchants on one network cannot honour each other's prices.
 - **The payment is the receipt.** The quote's 28-byte memo rides in the payment and is checked
   against the chain; a receipt is bound to one resource and one use, so it cannot be replayed
   or moved to a pricier endpoint (`src/stellar-pay.js`).
