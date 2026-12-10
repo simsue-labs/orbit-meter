@@ -81,6 +81,8 @@ Three things follow, and they are the point of this repo:
    10000000` → settling the same quote again is refused (error 8, `QuoteAlreadyPaid`). A
    merchant therefore cannot take a cheaper payment and book it as the quoted price, and a
    buyer does not have to trust the server to remember what it quoted.
+   A 47-second addendum to the walkthrough covers just this part, built from the real output:
+   `demo/orbit-meter-v3-addendum.mp4` (`python3 demo/build_addendum.py` rebuilds it).
    `ONCHAIN_QUOTES=1 npm run demo` runs the whole walkthrough this way: every 402's price is
    committed before it is sent, and both paid calls are booked by `settle_quote` — XLM settle
    `73766fe1d3bd2f4ced845ccf368fe3e71b04387882f70b7434daba2df50be2f3` (ledger 6180980),
