@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "demo": "node src/demo.js",
+    "demo:v3": "ONCHAIN_QUOTES=1 node src/demo.js",
     "accounts": "node scripts/make-accounts.js",
     "assets": "node scripts/setup-demo-assets.js",
     "audit": "node scripts/audit.js",
