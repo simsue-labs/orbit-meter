@@ -99,13 +99,13 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 46 tests, no network
+npm test              # 47 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
 npm run serve         # keep the meter up on :8791 and browse the dashboard
 npm run agent         # an agent with a $0.15/call budget buys one call, then refuses a dearer one
-npm run dashboard     # write docs/index.html (a static snapshot of the receipt log)
+npm run dashboard     # write docs/index.html (a static snapshot: cards, per-asset split, hourly sparkline)
 ONCHAIN_RECEIPTS=1 npm run demo   # also write each call into the Soroban receipt book
 npm run audit         # re-read every receipt in receipts.jsonl from Horizon
 ```
@@ -231,7 +231,7 @@ Horizon first and then records; `require_auth` keeps the book writable only by t
 
 ## Tests
 
-`npm test` runs 46 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 47 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -278,7 +278,7 @@ scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
 scripts/verify-contract.js  check the receipt book's rules against the live contract
-test/                  46 offline tests
+test/                  47 offline tests
 ```
 
 ## Status — what is and is not finished

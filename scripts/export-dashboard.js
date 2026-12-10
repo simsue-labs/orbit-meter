@@ -6,7 +6,7 @@
 // The numbers are the same aggregates the live server computes from the same
 // log: this is a snapshot, not a mock-up. The page says which run it came from.
 import fs from 'node:fs';
-import { createReceiptLog, summarize } from '../src/receipts.js';
+import { createReceiptLog, hourlySeries, summarize } from '../src/receipts.js';
 import { renderDashboard } from '../src/dashboard.js';
 
 const logFile = process.argv[2] || process.env.RECEIPT_LOG || 'receipts.jsonl';
@@ -20,7 +20,7 @@ if (log.entries.length === 0) {
 }
 
 const html = renderDashboard({
-  stats: summarize(log.entries),
+  stats: { ...summarize(log.entries), series: hourlySeries(log.entries) },
   entries: log.entries,
   merchant: payee,
   network: 'Stellar testnet',

@@ -28,25 +28,66 @@
     <span class="mono">receipts.jsonl</span>, and <span class="mono">npm run audit</span> re-checked every row
     against Horizon. Run <span class="mono">npm run demo</span> to make your own.
   </p>
-  <p class="sub">Pay-per-call data, settled on Stellar · merchant <span class="mono">GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</span> · Stellar testnet · generated 2026-12-10T16:02:20.344Z</p>
+  <p class="sub">Pay-per-call data, settled on Stellar · merchant <span class="mono">GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</span> · Stellar testnet · generated 2026-12-10T16:30:12.548Z</p>
 
   <div class="cards">
-    <div class="card"><div class="k">Paid calls</div><div class="v">2</div></div>
-    <div class="card"><div class="k">Revenue (USD)</div><div class="v">$0.35</div></div>
+    <div class="card"><div class="k">Paid calls</div><div class="v">7</div></div>
+    <div class="card"><div class="k">Revenue (USD)</div><div class="v">$1.15</div></div>
     <div class="card"><div class="k">Unique payers</div><div class="v">1</div></div>
     <div class="card"><div class="k">Assets accepted</div><div class="v">2</div></div>
   </div>
 
+  <h2>Calls per hour (last 12)</h2>
+  <p class="sub">Busiest hour in this window: 7 calls.</p>
+  <svg viewBox="0 0 320 48" width="100%" height="48" role="img" aria-label="calls per hour">
+    <polyline fill="none" stroke="#7cc2ff" stroke-width="2" points="0.0,46.0 29.1,46.0 58.2,46.0 87.3,46.0 116.4,46.0 145.5,46.0 174.5,46.0 203.6,46.0 232.7,46.0 261.8,46.0 290.9,46.0 320.0,2.0" />
+  </svg>
+
   <h2>By asset</h2>
-  <table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr><tr><td>XLM</td><td>1</td>
-        <td>0.8453683</td><td>$0.1000</td></tr><tr><td>TUSDC</td><td>1</td>
-        <td>0.2500000</td><td>$0.2500</td></tr></table>
+  <table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr><tr><td>XLM</td><td>3</td>
+        <td>2.5331921</td><td>$0.3000</td></tr><tr><td>TUSDC</td><td>4</td>
+        <td>0.8500000</td><td>$0.8500</td></tr></table>
 
   <h2>By resource</h2>
-  <table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr><tr><td class="mono">/v1/market/BTC</td><td>1</td><td>$0.1000</td></tr><tr><td class="mono">/v1/deep/BTC</td><td>1</td><td>$0.2500</td></tr></table>
+  <table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr><tr><td class="mono">/v1/market/BTC</td><td>4</td><td>$0.4000</td></tr><tr><td class="mono">/v1/deep/BTC</td><td>3</td><td>$0.7500</td></tr></table>
 
   <h2>Latest receipts</h2>
   <table><tr><th>Time (UTC)</th><th>Resource</th><th>Paid</th><th>Transaction</th><th>Payer</th><th>Ledger</th></tr><tr>
+        <td class="mono">2026-12-10 16:28:53</td>
+        <td>/v1/deep/BTC</td>
+        <td>0.2500000 TUSDC</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/0ab7fd9085c98de18fc29fa9a5e1557bf2d704c05cdf9b710cfd3158a1657e8a" rel="noreferrer">0ab7fd90…7e8a</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6179295</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 16:28:43</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8408851 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/a81f6571077a86a495ddda107d643ed224eb4cd21b44ee7cca9e5389b6572146" rel="noreferrer">a81f6571…2146</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6179293</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 16:12:23</td>
+        <td>/v1/deep/BTC</td>
+        <td>0.2500000 TUSDC</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/fb6c252a49fcc8ac26b20c00a362a0c4e3b2519ff2b9f52a490e8b7461851ea4" rel="noreferrer">fb6c252a…1ea4</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6179097</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 16:12:13</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8469387 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/5fb0010bdcca4b589bfbec22e0a02007858ad8fc7b39083d2404aa6aa67bf84a" rel="noreferrer">5fb0010b…f84a</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6179095</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 16:04:48</td>
+        <td>/v1/market/BTC</td>
+        <td>0.1000000 TUSDC</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/f7dc8e04fbb8a42e047ced8e3f07b1588755a5f779b8d253f2377f3d27ddf629" rel="noreferrer">f7dc8e04…f629</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6179006</td>
+      </tr><tr>
         <td class="mono">2026-12-10 16:02:08</td>
         <td>/v1/deep/BTC</td>
         <td>0.2500000 TUSDC</td>
@@ -63,5 +104,5 @@
       </tr></table>
 
   <footer>Every row is a Stellar payment. Re-check them independently with <span class="mono">npm run audit</span>
-  (it re-reads each transaction from Horizon). Log: <span class="mono">2026-12-10T16:01:58.598Z</span> → <span class="mono">2026-12-10T16:02:08.596Z</span>.</footer>
+  (it re-reads each transaction from Horizon). Log: <span class="mono">2026-12-10T16:01:58.598Z</span> → <span class="mono">2026-12-10T16:28:53.701Z</span>.</footer>
 </main></body></html>

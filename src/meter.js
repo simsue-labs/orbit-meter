@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createStellarVerifier, toStroops, fromStroops, NETWORK_PASSPHRASE } from './stellar-pay.js';
 import { assetKey, assetLabel, quoteOptions } from './assets.js';
-import { summarize } from './receipts.js';
+import { summarize, hourlySeries } from './receipts.js';
 import { renderDashboard } from './dashboard.js';
 
 const QUOTE_TTL_MS = Number(process.env.QUOTE_TTL_MS || 5 * 60 * 1000);
@@ -319,7 +319,7 @@ export function createServer({
       return sendHtml(
         200,
         renderDashboard({
-          stats: summarize(entries),
+          stats: { ...summarize(entries), series: hourlySeries(entries) },
           entries,
           merchant: payee,
           network: network === NETWORK_PASSPHRASE ? 'Stellar testnet' : 'Stellar',

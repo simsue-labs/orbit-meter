@@ -3,6 +3,7 @@
 // No framework, no build step, no chart library: the judges (and a merchant)
 // should be able to `curl` this page and read it. Numbers come from the log,
 // the log is re-checkable against Horizon with `npm run audit`.
+import { sparkline } from './receipts.js';
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
@@ -30,6 +31,10 @@ export function renderDashboard({ stats, entries = [], merchant, network, explor
         <td>${escapeHtml(v.amount.toFixed(7))}</td><td>$${v.usd.toFixed(4)}</td></tr>`,
     )
     .join('');
+
+  const series = stats.series || [];
+  const maxCalls = Math.max(1, ...series);
+  const spark = series.length ? sparkline(series) : '';
 
   const resourceRows = Object.entries(stats.byResource)
     .sort((a, b) => b[1].calls - a[1].calls)
@@ -69,6 +74,10 @@ export function renderDashboard({ stats, entries = [], merchant, network, explor
     <div class="card"><div class="k">Unique payers</div><div class="v">${stats.uniquePayers}</div></div>
     <div class="card"><div class="k">Assets accepted</div><div class="v">${Object.keys(stats.byAsset).length || 0}</div></div>
   </div>
+
+  ${spark ? `<h2>Calls per hour (last ${series.length})</h2>
+  <p class="sub">Busiest hour in this window: ${maxCalls} call${maxCalls === 1 ? '' : 's'}.</p>
+  ${spark}` : ''}
 
   <h2>By asset</h2>
   ${assetRows ? `<table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr>${assetRows}</table>` : '<p class="empty">No paid calls yet.</p>'}

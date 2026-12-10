@@ -65,3 +65,35 @@ export function summarize(entries, { rates = {} } = {}) {
     last: times[times.length - 1] || null,
   };
 }
+
+/**
+ * Calls per hour, for the dashboard's sparkline. Buckets are UTC hours, oldest
+ * first, and gaps are filled with zeroes so the shape is honest rather than
+ * compressed to the hours that happened to have traffic.
+ */
+export function hourlySeries(entries, { hours = 12, now = () => Date.now() } = {}) {
+  const bucketMs = 60 * 60 * 1000;
+  const end = Math.floor(now() / bucketMs) * bucketMs;
+  const start = end - (hours - 1) * bucketMs;
+  const buckets = new Array(hours).fill(0);
+  for (const e of entries) {
+    const t = Date.parse(e.at);
+    if (!Number.isFinite(t) || t < start) continue;
+    const i = Math.floor((t - start) / bucketMs);
+    if (i >= 0 && i < hours) buckets[i] += 1;
+  }
+  return buckets;
+}
+
+/** A tiny inline SVG sparkline — no chart library, no JavaScript on the page. */
+export function sparkline(values, { width = 320, height = 48, stroke = '#7cc2ff' } = {}) {
+  if (!values || values.length === 0) return '';
+  const max = Math.max(1, ...values);
+  const step = width / Math.max(1, values.length - 1);
+  const points = values
+    .map((v, i) => `${(i * step).toFixed(1)},${(height - (v / max) * (height - 4) - 2).toFixed(1)}`)
+    .join(' ');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img" aria-label="calls per hour">
+    <polyline fill="none" stroke="${stroke}" stroke-width="2" points="${points}" />
+  </svg>`;
+}

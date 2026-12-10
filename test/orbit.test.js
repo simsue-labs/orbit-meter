@@ -484,3 +484,19 @@ test('an in-flight hash is not persisted, so a crashed attempt can be retried', 
   const after = createReceiptStore({ file, now: () => 2_000 });
   assert.equal(after.wasSpent(TX, '/v1/market/BTC'), null);
 });
+
+// ---- the sparkline ----------------------------------------------------------
+import { hourlySeries, sparkline } from '../src/receipts.js';
+
+test('the hourly series buckets by hour and fills the gaps with zeroes', () => {
+  const now = Date.parse('2026-12-11T01:30:00Z');
+  const entries = [
+    { at: '2026-12-11T01:05:00Z' },
+    { at: '2026-12-11T01:25:00Z' },
+    { at: '2026-12-10T23:10:00Z' },
+    { at: '2026-01-01T00:00:00Z' }, // outside the window
+  ];
+  const series = hourlySeries(entries, { hours: 3, now: () => now });
+  // Window is 23:00, 00:00, 01:00; now is 01:30 so the last bucket is 01:00.
+  assert.deepEqual(series, [1, 0, 2]);
+});
