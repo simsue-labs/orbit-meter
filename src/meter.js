@@ -260,6 +260,7 @@ export function createServer({
   usdPrice = 0.1,
   usdPremiumPrice = 0.25,
   receiptLog = null,
+  networkView = null,
   network = NETWORK_PASSPHRASE,
   explorerBase = 'https://stellar.expert/explorer/testnet/tx',
   log = (line) => console.log(line),
@@ -314,6 +315,17 @@ export function createServer({
       return send(200, { payee, network, generatedAt: new Date(now()).toISOString(), ...summarize(entries) });
     }
 
+    // The network view is a snapshot built by `npm run network` from chain events,
+    // not from this merchant's log: serving it here keeps one host for both pages.
+    if (networkView && (url.pathname === '/network' || url.pathname === '/network.json')) {
+      const body = JSON.stringify(networkView.network ?? networkView, null, 2);
+      return send(200, JSON.parse(body));
+    }
+
+    if (networkView && url.pathname === '/network.html' && networkView.html) {
+      return sendHtml(200, networkView.html);
+    }
+
     if (url.pathname === '/' || url.pathname === '/dashboard') {
       const entries = receiptLog ? receiptLog.entries : [];
       return sendHtml(
@@ -365,6 +377,8 @@ export function createServer({
       receiptBook
         .record({
           resource,
+          // "native" for XLM keeps the book's per-asset totals readable.
+          asset: receipt.assetLabel === 'XLM' ? 'native' : receipt.assetLabel,
           payer: receipt.from,
           amountStroops: toStroops(receipt.amount),
           ledger: receipt.ledger,

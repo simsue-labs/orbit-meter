@@ -42,3 +42,9 @@ jobs:
           STELLAR_CLI_VERSION: "30.0.0"
       - run: ls -la target/wasm32v1-none/release/*.wasm
         working-directory: contracts/orbit-receipt
+      # The contract's own unit tests (storage, idempotency, catalogue). They need
+      # the SDK's testutils, which is why they run here and not in the wasm build.
+      - run: cargo test
+        working-directory: contracts/orbit-receipt
+        env:
+          STELLAR_CLI_VERSION: "30.0.0"

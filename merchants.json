@@ -1,0 +1,17 @@
+{
+  "note": "Merchant receipt books that the public network tracker indexes. A merchant joins by being listed here (or by NETWORK_CONTRACTS); it does not need to run any code from this repo.",
+  "merchants": [
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "label": "Orbit Meter (testnet)",
+      "network": "testnet",
+      "operator": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P"
+    },
+    {
+      "contractId": "CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3",
+      "label": "Chart Shop (testnet)",
+      "network": "testnet",
+      "operator": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET"
+    }
+  ]
+}

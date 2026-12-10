@@ -20,8 +20,17 @@ import {
   nativeToScVal,
   scValToNative,
 } from '@stellar/stellar-sdk';
+import { assetLabel } from './assets.js';
 
 const RPC_URL = process.env.SOROBAN_RPC || 'https://soroban-testnet.stellar.org';
+
+/** An asset code as a Soroban symbol: native -> native, USDC -> USDC. */
+export function assetSymbol(asset) {
+  const label = typeof asset === 'string' ? asset : assetLabel(asset);
+  return String(label || 'native')
+    .replace(/[^A-Za-z0-9_]/g, '_')
+    .slice(0, 32);
+}
 
 export function resourceSymbol(pathname) {
   // A Soroban symbol is [A-Za-z0-9_]; map /v1/market/BTC -> market_BTC.
@@ -62,8 +71,14 @@ export function createReceiptBook({
 
   return {
     contractId,
-    /** record({ resource, payer, amountStroops, ledger }) -> tx hash */
-    async record({ resource, payer, amountStroops, ledger }) {
+    /**
+     * record({ resource, asset, payer, amountStroops, ledger }) -> tx hash
+     *
+     * `asset` is the asset code the buyer paid in ("native" for XLM). Totals on the
+     * book are kept per (resource, asset), so a merchant that quotes in several
+     * assets does not add them together.
+     */
+    async record({ resource, asset = 'native', payer, amountStroops, ledger }) {
       const account = await S.getAccount(signer.publicKey());
       const tx = new TransactionBuilder(account, {
         fee: '1000000',
@@ -74,6 +89,7 @@ export function createReceiptBook({
             'record',
             Address.fromString(payer).toScVal(),
             nativeToScVal(resourceSymbol(resource), { type: 'symbol' }),
+            nativeToScVal(assetSymbol(asset), { type: 'symbol' }),
             nativeToScVal(BigInt(amountStroops), { type: 'i128' }),
             nativeToScVal(BigInt(ledger), { type: 'u64' }),
           ),
@@ -81,16 +97,22 @@ export function createReceiptBook({
         .setTimeout(60)
         .build();
       const hash = await submit(tx);
-      log(`[receipt-book] recorded ${resourceSymbol(resource)} ${amountStroops} at ledger ${ledger} -> ${hash}`);
+      log(`[receipt-book] recorded ${resourceSymbol(resource)} ${assetSymbol(asset)} ${amountStroops} at ledger ${ledger} -> ${hash}`);
       return hash;
     },
-    async total(resource) {
+    async total(resource, asset = 'native') {
       const account = await S.getAccount(signer.publicKey());
       const tx = new TransactionBuilder(account, {
         fee: '1000000',
         networkPassphrase: network === 'mainnet' ? Networks.PUBLIC : Networks.TESTNET,
       })
-        .addOperation(contract.call('total', nativeToScVal(resourceSymbol(resource), { type: 'symbol' })))
+        .addOperation(
+          contract.call(
+            'total',
+            nativeToScVal(resourceSymbol(resource), { type: 'symbol' }),
+            nativeToScVal(assetSymbol(asset), { type: 'symbol' }),
+          ),
+        )
         .setTimeout(60)
         .build();
       const sim = await S.simulateTransaction(tx);

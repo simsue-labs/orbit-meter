@@ -11,6 +11,9 @@ Built for **Stellar Hacks: Full Orbit** (2026). The Stellar rail of [MeterGate](
 **Live dashboard snapshot** (a real testnet run, published by GitHub Pages):
 <https://simsue-labs.github.io/orbit-meter/>
 
+**Live network tracker** — every merchant's receipts, indexed from chain events only:
+<https://simsue-labs.github.io/orbit-meter/network.html>
+
 ## Who it is for
 
 - **An API seller** (market data, model inference, an indexer, an RPC proxy) that wants to bill
@@ -45,10 +48,12 @@ Three things follow, and they are the point of this repo:
    of the rest by USD, pays, retries until the ledger closes, and reads the data. `npm run agent`
    runs it against the meter end to end.
 4. **The tally lives on chain too.** `contracts/orbit-receipt` is a Soroban contract
-   (`CDNT3F7X2U3RPPQC2VFTW3CBEJ7YVW7X6ILHZRY626D3T6ZZ7E6CUFEU` on testnet) where the merchant
-   records each paid call: `record(payer, resource, amount, ledger)` behind `require_auth` of
-   the merchant, keyed by ledger so the same payment cannot be counted twice. `total()`,
-   `calls()` and `payers()` are readable by anyone — a contract, a dashboard, a buyer.
+   (`CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG` on testnet) where the merchant
+   records each paid call: `record(payer, resource, asset, amount, ledger)` behind
+   `require_auth` of the merchant, keyed by ledger so the same payment cannot be counted twice,
+   and with totals kept per `(resource, asset)`. Each record also emits an `orbit`/`receipt`
+   event, which is what the public network tracker reads. `total(resource, asset)`, `calls()`,
+   `payers()` and `resources()` are readable by anyone — a contract, a dashboard, a buyer.
 5. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
    and the dashboard are computed from it, and `npm run audit` re-reads every line from
    Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
@@ -199,24 +204,33 @@ cd ../..
 node scripts/deploy-receipt-contract.js <path to orbit_receipt.wasm>
 ```
 
-Deployed on testnet:
+Deployed on testnet (version 2, the one the tracker and the meter use):
 
-- contract `CDNT3F7X2U3RPPQC2VFTW3CBEJ7YVW7X6ILHZRY626D3T6ZZ7E6CUFEU`
-- create: <https://stellar.expert/explorer/testnet/tx/f9c102887c3e3e33d8dad5d93d4bf898197eb73524ce2876908f76af07fb98ba>
-- `init`: <https://stellar.expert/explorer/testnet/tx/cce5160ff8de88c3452de469820601058e3b45c552bef39addcb4be0c689f097>
-- first `record`: <https://stellar.expert/explorer/testnet/tx/dbc1948d886a0ca1d701d37f43d5b1bbfad634ad348c94d2883fa77534963acf>
-- a later `record` written by the meter itself during `ONCHAIN_RECEIPTS=1 npm run demo`:
-  <https://stellar.expert/explorer/testnet/tx/c0ded29d42fdf960bc24c598a531d4ae718adb97be39a58409e1d393f527fd31>
-  (read back: `total("market_BTC") = 8469387` stroops, which is the payment that call was served for)
+- contract `CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG`
+- upload: <https://stellar.expert/explorer/testnet/tx/657b33c65a2a98c1e68637237cbdf23d82127c20a2c2aac40b03157af8e0996f>
+- create: <https://stellar.expert/explorer/testnet/tx/bd2ac9b7a688cfad7c1a26b50eaa37b408ad11b10e362b7615bede02669ddb26>
+- `init`: <https://stellar.expert/explorer/testnet/tx/169f50627ddc702710a8489f9dfd74d79ab5ef8ce5618c0d9695dfb4da99442a>
+- first `record`: <https://stellar.expert/explorer/testnet/tx/9a752ffb7adeabf67733c55054668ceb1962490d752da2aa5e65166346fcd6b2>
+- a `record` written by the meter itself during `ONCHAIN_RECEIPTS=1 npm run demo`
+  (XLM, resource `/v1/market/BTC`): <https://stellar.expert/explorer/testnet/tx/90addb40e57aaba4815194e7c08c31de02a5dc15e190a08a4281b169064ba015>
+- a `record` for a TUSDC call: <https://stellar.expert/explorer/testnet/tx/0c83f24e9745ca79b24f772407cf67748e24894eb318387637686c4a77a286ad>
+- a second, independent merchant's book: `CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3`
+  (create `616bb781d11610adc40f5ff10fa3096dcfb51a8a5ff7d9831df4462d740af3e2`,
+  init `eed9bc11082cd074683edc2645186562e76d9c4ca3557b548636d5ee5bb51c49`)
+
+Version 1 (`CDNT3F7X2U3RPPQC2VFTW3CBEJ7YVW7X6ILHZRY626D3T6ZZ7E6CUFEU`) is still on chain and
+still holds its receipts; version 2 is the one that emits events and keeps totals per asset,
+so it is what the tracker and the meter write to. Version 1's transactions stay on chain and
+are still readable; nothing was moved or deleted.
 
 The rules are checked against the live contract, not a mock (`node scripts/verify-contract.js`):
 
 ```
-contract CDNT3F7X2U3RPPQC2VFTW3CBEJ7YVW7X6ILHZRY626D3T6ZZ7E6CUFEU
-PASS     record is accepted and moves the total by exactly the amount — 200 -> 300 (tx 1e6124d86377…)
+contract CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG
+PASS     record is accepted and moves the total by exactly the amount — 0 -> 100 (tx 2ed485b391ba…)
 PASS     the same ledger cannot be counted twice — HostError: Error(Contract, #1)
 PASS     a zero amount is refused — HostError: Error(Contract, #2)
-PASS     another account cannot record on this book — tx 650c138d8d7f… FAILED
+PASS     another account cannot record on this book — tx c833f2018d7e… FAILED
 4 passed, 0 failed
 ```
 
@@ -229,9 +243,48 @@ What the contract does **not** do: it does not verify the payment. The meter ver
 Horizon first and then records; `require_auth` keeps the book writable only by the merchant, and
 `npm run audit` re-checks every recorded transaction against the chain.
 
+## The network tracker — the part no single merchant can build
+
+The Full Orbit ideas page lists the gap directly: *"agent payments dashboard — there is no public
+tracker that indexes Stellar's x402 / MPP payments yet."* A tracker that reads one merchant's own
+log is not that; it trusts the merchant. This one reads **events from the chain**:
+
+- every `record` on a receipt book publishes an `orbit` / `receipt` event carrying
+  `(resource, asset, payer, amount, ledger)` (`contracts/orbit-receipt`, `#[contractevent]`);
+- `npm run network` scans those events for the merchants listed in `merchants.json` (or
+  `NETWORK_CONTRACTS`) and writes `data/network.json` plus `docs/network.html`;
+- nothing needs a key, a fee or an account to read, and a merchant joins by being listed — it
+  does not have to run any code from this repo.
+
+```bash
+npm run network           # scan the event log, write data/network.json + docs/network.html
+npm run merchant:b        # deploy a second, independent receipt book and book sales in it
+```
+
+What it shows after a real run (2026-12-11, testnet, 12 paid calls, **two merchants that share
+nothing but the contract**):
+
+```
+2 merchant(s) · 12 paid call(s) · 2 distinct payer(s)
+  volume native: 29453885 base units      (2.9453885 XLM)
+  volume usdc:   1050000 base units       (0.105 USDC)
+  volume TUSDC:  2500000 base units       (0.25 TUSDC)
+  Orbit Meter (testnet) — 9 calls, 2 payers, 5 resources
+  Chart Shop (testnet) — 3 calls, 1 payer, 2 resources
+```
+
+Volume is reported **per asset** (the contract keeps totals per `(resource, asset)`) because
+adding XLM to USDC would be a lie. Duplicate events — the same page scanned twice, or two
+overlapping windows — cannot double-count: a paid call is keyed by `(contract, resource, ledger)`,
+the same rule the contract itself enforces with `AlreadyRecorded`.
+
+The page is served by the meter too (`GET /network` returns the snapshot JSON) so a merchant can
+host its own merchant dashboard and the network view from one process; `docs/network.html` is the
+published snapshot.
+
 ## Tests
 
-`npm test` runs 52 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 65 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -250,9 +303,9 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` · `npm test` 35/35 · `npm run demo` prints real testnet payments in two assets · `npm run audit` confirms 2/2 from Horizon |
-| Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
-| Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 65/65 · `npm run demo` prints real testnet payments in two assets · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
+| Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
+| Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
 
 Honest note on timing: the x402 meter and its verifier were built before the submission
@@ -266,7 +319,9 @@ src/stellar-pay.js     amounts, asset matching, the Horizon verifier
 src/assets.js          issuer-pinned asset registry, USD desk, stroop arithmetic
 src/rates.js           USD rates: on-chain oracle, then public feed, then a labelled fallback
 src/reflector.js       reads XLM/USD from Reflector's SEP-40 contract by simulation
-src/receipt-book.js    writes each served call into the on-chain receipt book
+src/receipt-book.js    writes each served call into the on-chain receipt book (per asset)
+src/network-index.js   decodes orbit/receipt contract events and aggregates the network
+src/network-page.js    the network tracker page (built from the index, no framework)
 contracts/orbit-receipt/  Rust/Soroban receipt book (the public tally)
 src/meter.js           HTTP 402 server, quote menu, receipt store, /stats, dashboard
 src/receipts.js        append-only JSONL receipt log + aggregates
@@ -280,7 +335,9 @@ scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
 scripts/verify-contract.js  check the receipt book's rules against the live contract
-test/                  52 offline tests
+scripts/index-network.js    build the public network tracker from chain events
+scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-merchant index)
+test/                  65 offline tests
 ```
 
 ## What was built during the submission window

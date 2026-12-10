@@ -1,0 +1,253 @@
+{
+  "generatedAt": "2026-12-10T16:55:55.052Z",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "latestLedger": 6179620,
+  "pagesScanned": 1,
+  "merchants": [
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "label": "Orbit Meter (testnet)"
+    },
+    {
+      "contractId": "CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3",
+      "label": "Chart Shop (testnet)"
+    }
+  ],
+  "network": {
+    "generatedAt": "2026-12-10T16:55:55.052Z",
+    "merchants": [
+      {
+        "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+        "label": "Orbit Meter (testnet)",
+        "calls": 9,
+        "totalByAsset": {
+          "native": "25253885",
+          "usdc": "700000",
+          "TUSDC": "2500000"
+        },
+        "payers": 2,
+        "resources": [
+          {
+            "resource": "chart_eth",
+            "calls": 4,
+            "totalByAsset": {
+              "native": "8400000"
+            },
+            "payers": 2
+          },
+          {
+            "resource": "wallet_risk",
+            "calls": 2,
+            "totalByAsset": {
+              "usdc": "700000"
+            },
+            "payers": 2
+          },
+          {
+            "resource": "market_btc",
+            "calls": 1,
+            "totalByAsset": {
+              "native": "8453683"
+            },
+            "payers": 1
+          },
+          {
+            "resource": "v1_market_BTC",
+            "calls": 1,
+            "totalByAsset": {
+              "native": "8400202"
+            },
+            "payers": 1
+          },
+          {
+            "resource": "v1_deep_BTC",
+            "calls": 1,
+            "totalByAsset": {
+              "TUSDC": "2500000"
+            },
+            "payers": 1
+          }
+        ],
+        "firstLedger": 6179532,
+        "lastLedger": 6179614,
+        "lastClosedAt": "2026-12-10T16:55:31Z"
+      },
+      {
+        "contractId": "CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3",
+        "label": "Chart Shop (testnet)",
+        "calls": 3,
+        "totalByAsset": {
+          "native": "4200000",
+          "usdc": "350000"
+        },
+        "payers": 1,
+        "resources": [
+          {
+            "resource": "chart_eth",
+            "calls": 2,
+            "totalByAsset": {
+              "native": "4200000"
+            },
+            "payers": 1
+          },
+          {
+            "resource": "wallet_risk",
+            "calls": 1,
+            "totalByAsset": {
+              "usdc": "350000"
+            },
+            "payers": 1
+          }
+        ],
+        "firstLedger": 6179565,
+        "lastLedger": 6179567,
+        "lastClosedAt": "2026-12-10T16:51:31Z"
+      }
+    ],
+    "totals": {
+      "merchants": 2,
+      "calls": 12,
+      "distinctPayers": 2,
+      "byAsset": {
+        "native": "29453885",
+        "usdc": "1050000",
+        "TUSDC": "2500000"
+      },
+      "resources": 7
+    }
+  },
+  "records": [
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "market_btc",
+      "asset": "native",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "8453683",
+      "ledger": 6179532,
+      "closedAt": "2026-12-10T16:48:36Z",
+      "txHash": "9a752ffb7adeabf67733c55054668ceb1962490d752da2aa5e65166346fcd6b2",
+      "eventId": "0026540892139601920-0000000000"
+    },
+    {
+      "contractId": "CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3",
+      "resource": "chart_eth",
+      "asset": "native",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "2100000",
+      "ledger": 6179565,
+      "closedAt": "2026-12-10T16:51:21Z",
+      "txHash": "4e92d63f82589cee5ea21182443cd7936195a536271609884f39d2d504409e89",
+      "eventId": "0026541033873559552-0000000000"
+    },
+    {
+      "contractId": "CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3",
+      "resource": "chart_eth",
+      "asset": "native",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "2100000",
+      "ledger": 6179566,
+      "closedAt": "2026-12-10T16:51:26Z",
+      "txHash": "53599fddec18f814c00ef652a45ad82c03fffa1ee5d9683b1fda0df319bbcbe6",
+      "eventId": "0026541038168539136-0000000000"
+    },
+    {
+      "contractId": "CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3",
+      "resource": "wallet_risk",
+      "asset": "usdc",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "350000",
+      "ledger": 6179567,
+      "closedAt": "2026-12-10T16:51:31Z",
+      "txHash": "741014d1d220692bdc3fb917a74963e08011f4fb072280d47484d8610adbfb81",
+      "eventId": "0026541042463477760-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "chart_eth",
+      "asset": "native",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "2100000",
+      "ledger": 6179569,
+      "closedAt": "2026-12-10T16:51:46Z",
+      "txHash": "076502b714663084d6fdf27abdd8cf883a6a15d2697c01fa5e6479779686373e",
+      "eventId": "0026541055348396032-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "chart_eth",
+      "asset": "native",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "2100000",
+      "ledger": 6179571,
+      "closedAt": "2026-12-10T16:51:51Z",
+      "txHash": "1c838bd8400f209b1d80398858ef71846ba334d89e3db3adc4519d8a37dadcd5",
+      "eventId": "0026541059643379712-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "wallet_risk",
+      "asset": "usdc",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "350000",
+      "ledger": 6179572,
+      "closedAt": "2026-12-10T16:51:56Z",
+      "txHash": "86f13242222e530e5c0566676d1a733f1aa3b82303d6e5bfc0993b6eefa6b71d",
+      "eventId": "0026541063938326528-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "chart_eth",
+      "asset": "native",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "2100000",
+      "ledger": 6179574,
+      "closedAt": "2026-12-10T16:52:06Z",
+      "txHash": "3fb601d967f9e549331f2439546ff0b01f312eb5b2886ba02bb68de185821601",
+      "eventId": "0026541072528306176-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "chart_eth",
+      "asset": "native",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "2100000",
+      "ledger": 6179575,
+      "closedAt": "2026-12-10T16:52:11Z",
+      "txHash": "bf1e260becee036d8db8dd3302b613e57cab7c7c2568b886d91511fc2625be1a",
+      "eventId": "0026541076823220224-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "wallet_risk",
+      "asset": "usdc",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "350000",
+      "ledger": 6179576,
+      "closedAt": "2026-12-10T16:52:16Z",
+      "txHash": "ecafcd788e5b668247f2bb2c5c077405817da8d9525a696411f3302608bd7802",
+      "eventId": "0026541081118171136-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "v1_market_BTC",
+      "asset": "native",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "8400202",
+      "ledger": 6179612,
+      "closedAt": "2026-12-10T16:55:21Z",
+      "txHash": "90addb40e57aaba4815194e7c08c31de02a5dc15e190a08a4281b169064ba015",
+      "eventId": "0026541240031965184-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "v1_deep_BTC",
+      "asset": "TUSDC",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "2500000",
+      "ledger": 6179614,
+      "closedAt": "2026-12-10T16:55:31Z",
+      "txHash": "0c83f24e9745ca79b24f772407cf67748e24894eb318387637686c4a77a286ad",
+      "eventId": "0026541248621879296-0000000000"
+    }
+  ]
+}

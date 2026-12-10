@@ -14,7 +14,9 @@
     "dashboard": "node scripts/export-dashboard.js",
     "agent": "node src/agent-demo.js",
     "verify:contract": "node scripts/verify-contract.js",
-    "deploy:contract": "node scripts/deploy-receipt-contract.js"
+    "deploy:contract": "node scripts/deploy-receipt-contract.js",
+    "network": "node scripts/index-network.js",
+    "merchant:b": "node scripts/seed-second-merchant.js"
   },
   "keywords": [
     "stellar",

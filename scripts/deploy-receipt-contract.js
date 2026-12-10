@@ -98,6 +98,7 @@ const recordTx = new TransactionBuilder(account4, { fee: '1000000', networkPassp
       'record',
       Address.fromString(process.env.PAYER || merchant.publicKey()).toScVal(),
       nativeToScVal('market_btc', { type: 'symbol' }),
+      nativeToScVal(process.env.ASSET || 'native', { type: 'symbol' }),
       nativeToScVal(8453683n, { type: 'i128' }), // 0.8453683 XLM in stroops
       nativeToScVal(BigInt(ledger), { type: 'u64' }),
     ),
@@ -110,12 +111,18 @@ console.log(`record   ${recorded.hash}`);
 // 4. read it back by simulation
 const account5 = await server.getAccount(merchant.publicKey());
 const readTx = new TransactionBuilder(account5, { fee: '1000000', networkPassphrase: Networks.TESTNET })
-  .addOperation(contract.call('total', nativeToScVal('market_btc', { type: 'symbol' })))
+  .addOperation(
+    contract.call(
+      'total',
+      nativeToScVal('market_btc', { type: 'symbol' }),
+      nativeToScVal(process.env.ASSET || 'native', { type: 'symbol' }),
+    ),
+  )
   .setTimeout(60)
   .build();
 const sim = await server.simulateTransaction(readTx);
 const total = scValToNative(sim.result.retval);
-console.log(`total    ${total} stroops recorded for market_btc`);
+console.log(`total    ${total} base units recorded for market_btc`);
 
 fs.writeFileSync('.keys/receipt_contract.id', `${contractId}\n`, { mode: 0o600 });
 console.log(`\nwrote .keys/receipt_contract.id`);

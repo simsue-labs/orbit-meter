@@ -27,8 +27,10 @@ const contractId =
   process.argv[2] || process.env.RECEIPT_CONTRACT || fs.readFileSync('.keys/receipt_contract.id', 'utf8').trim();
 const merchant = Keypair.fromSecret(fs.readFileSync('.keys/merchant.secret', 'utf8').trim());
 const contract = new Contract(contractId);
-const RESOURCE = process.env.RESOURCE || 'market_BTC';
+const RESOURCE = process.env.RESOURCE || 'verify_probe';
 const resourceSym = nativeToScVal(RESOURCE, { type: 'symbol' });
+const ASSET = process.env.ASSET || 'native';
+const assetSym = nativeToScVal(ASSET, { type: 'symbol' });
 
 let pass = 0;
 let fail = 0;
@@ -45,6 +47,7 @@ async function sim({ signer = merchant, amount, ledger, payer }) {
         'record',
         Address.fromString(payer).toScVal(),
         resourceSym,
+        assetSym,
         nativeToScVal(BigInt(amount), { type: 'i128' }),
         nativeToScVal(BigInt(ledger), { type: 'u64' }),
       ),
@@ -71,7 +74,7 @@ async function send(signer, tx) {
 async function total() {
   const account = await server.getAccount(merchant.publicKey());
   const tx = new TransactionBuilder(account, { fee: '1000000', networkPassphrase: Networks.TESTNET })
-    .addOperation(contract.call('total', resourceSym))
+    .addOperation(contract.call('total', resourceSym, assetSym))
     .setTimeout(60)
     .build();
   const res = await server.simulateTransaction(tx);

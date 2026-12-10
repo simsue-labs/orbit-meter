@@ -11,6 +11,9 @@ crate-type = ["cdylib"]
 [dependencies]
 soroban-sdk = "30"
 
+[dev-dependencies]
+soroban-sdk = { version = "30", features = ["testutils"] }
+
 [profile.release]
 opt-level = "z"
 overflow-checks = true
