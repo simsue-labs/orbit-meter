@@ -45,7 +45,7 @@ commitment itself is free: the nonce rides in the memo the payment already carri
 
 ```bash
 npm test                  # 141 tests, offline
-npm run audit             # 25-of-25 receipts re-read from Horizon (the log ships with the repo)
+npm run audit             # 27-of-27 receipts re-read from Horizon (the log ships with the repo)
 npm run quote:anchor      # a price, a one-stroop-short refusal, the exact settle, a refused replay
 npm run quotes -- --all   # every quote-linked call, checked against the chain
 ```
