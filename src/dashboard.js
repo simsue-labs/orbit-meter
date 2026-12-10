@@ -19,6 +19,11 @@ export function renderDashboard({ stats, entries = [], merchant, network, explor
         <td>${escapeHtml(e.resource)}</td>
         <td>${escapeHtml(e.amount)} ${escapeHtml(e.assetLabel || (e.asset?.type === 'native' ? 'XLM' : e.asset?.code))}</td>
         <td class="mono"><a href="${escapeHtml(explorerBase)}/${escapeHtml(e.txHash)}" rel="noreferrer">${escapeHtml(short(e.txHash))}</a></td>
+        <td class="mono">${
+          e.chainQuote
+            ? `<a href="${escapeHtml(explorerBase)}/${escapeHtml(e.chainQuote.txHash)}" rel="noreferrer" title="the price committed before the payment">${escapeHtml(e.chainQuote.entry)}</a>`
+            : '<span title="price lived in the meter\'s memory (receipts before v3)">—</span>'
+        }</td>
         <td class="mono">${escapeHtml(short(e.payer))}</td>
         <td>${escapeHtml(e.ledger ?? '—')}</td>
       </tr>`,
@@ -99,7 +104,7 @@ export function renderDashboard({ stats, entries = [], merchant, network, explor
   <h2>Latest receipts</h2>
   ${
     rows
-      ? `<table><tr><th>Time (UTC)</th><th>Resource</th><th>Paid</th><th>Transaction</th><th>Payer</th><th>Ledger</th></tr>${rows}</table>`
+      ? `<table><tr><th>Time (UTC)</th><th>Resource</th><th>Paid</th><th>Transaction</th><th>Committed price</th><th>Payer</th><th>Ledger</th></tr>${rows}</table>`
       : '<p class="empty">No paid calls yet — run <span class="mono">npm run demo</span>.</p>'
   }
 

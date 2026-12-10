@@ -89,6 +89,8 @@ Three things follow, and they are the point of this repo:
 5. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
    and the dashboard are computed from it, and `npm run audit` re-reads every line from
    Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
+   To check one call end to end — payment, committed price, quote state, settle transaction —
+   `npm run quotes -- --memo <nonce>` prints all four and exits non-zero if they disagree.
 6. **The shop needs no Stellar code.** A settle can name a `webhookUrl`; the facilitator posts
    `call.settled` to it signed with HMAC-SHA256 over `t=<unix>.<body>` and retried with
    exponential backoff, and the response says how many attempts it took
