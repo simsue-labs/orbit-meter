@@ -16,6 +16,7 @@
     "verify:contract": "node scripts/verify-contract.js",
     "quote:anchor": "node scripts/anchor-quote.js",
     "quotes": "node scripts/verify-quote.js",
+    "webhooks:flush": "node scripts/webhooks-flush.js",
     "deploy:contract": "node scripts/deploy-receipt-contract.js",
     "network": "node scripts/index-network.js",
     "merchant:b": "node scripts/seed-second-merchant.js",

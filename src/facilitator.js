@@ -234,7 +234,11 @@ export function createFacilitator({
         settledAt: new Date().toISOString(),
         receipt,
       };
-      const delivery = webhooks.send(url, event);
+      // A queue (src/webhook-queue.js) writes the delivery down before trying, so
+      // a restart cannot lose a receipt; a plain sender just tries. Both answer
+      // with {ok, attempts, status}.
+      const delivery =
+        typeof webhooks.deliver === 'function' ? webhooks.deliver(url, event) : webhooks.send(url, event);
       if (awaitWebhooks) {
         const result = await delivery;
         webhook = {

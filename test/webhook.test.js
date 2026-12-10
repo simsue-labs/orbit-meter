@@ -224,3 +224,77 @@ test('a settle that names no webhook sends none, and a second receipt has its ow
   assert.equal(quiet.webhook, undefined);
   assert.equal(sent, 0);
 });
+
+// ---- the durable queue -----------------------------------------------------
+
+import { createWebhookQueue } from '../src/webhook-queue.js';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const queueFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-queue-')), 'queue.jsonl');
+
+test('a delivery that fails stays in the file, and a flush later delivers it', async () => {
+  const file = queueFile();
+  let up = false;
+  const sender = {
+    send: async () => (up ? { ok: true, attempts: 1, status: 200 } : { ok: false, attempts: 3, reason: 'transport_error' }),
+  };
+  const queue = createWebhookQueue({ file, sender });
+
+  const first = await queue.deliver('https://shop.example/webhook', event);
+  assert.equal(first.ok, false);
+  assert.equal(queue.pending().length, 1);
+
+  // A new process (a new queue object on the same file) sees the pending receipt.
+  const restarted = createWebhookQueue({ file, sender });
+  assert.equal(restarted.pending().length, 1);
+
+  up = true;
+  const result = await restarted.flush();
+  assert.deepEqual(result, { tried: 1, delivered: 1, failed: 0, remaining: 0 });
+  assert.equal(restarted.pending().length, 0);
+});
+
+test('a delivered receipt is not re-sent by a later flush', async () => {
+  const file = queueFile();
+  let sends = 0;
+  const sender = {
+    send: async () => {
+      sends += 1;
+      return { ok: true, attempts: 1, status: 200 };
+    },
+  };
+  const queue = createWebhookQueue({ file, sender });
+  await queue.deliver('https://shop.example/webhook', event);
+  assert.equal(sends, 1);
+  const result = await queue.flush();
+  assert.equal(result.tried, 0);
+  assert.equal(sends, 1);
+});
+
+test('a failed flush keeps the attempt count it had', async () => {
+  const file = queueFile();
+  const sender = { send: async () => ({ ok: false, attempts: 2, reason: 'http_error', status: 500 }) };
+  const queue = createWebhookQueue({ file, sender });
+  await queue.deliver('https://shop.example/webhook', event);
+  await queue.flush();
+  const [pending] = queue.pending();
+  assert.equal(pending.attempts, 4); // 2 from the deliver, 2 from the flush
+  assert.equal(pending.reason, 'http_error');
+});
+
+test('the facilitator accepts a queue where it would accept a sender', async () => {
+  const file = queueFile();
+  const queue = createWebhookQueue({ file, sender: { send: async () => ({ ok: true, attempts: 1, status: 200 }) } });
+  const fac = createFacilitator({
+    verifier: fakeVerifier(),
+    receipts: createReceiptStore(),
+    webhooks: queue,
+    awaitWebhooks: true,
+  });
+  const result = await fac.settle(statelessBody({ webhookUrl: 'https://shop.example/webhook' }));
+  assert.equal(result.success, true);
+  assert.equal(result.webhook.delivered, true);
+  assert.equal(queue.pending().length, 0);
+});
