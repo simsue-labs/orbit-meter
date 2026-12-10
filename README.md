@@ -632,6 +632,11 @@ Not finished, and not claimed:
 - the facilitator proves the payment; it does not custody or forward funds, and it does not quote
   for merchants in stateless mode (it checks the terms that merchant chose).
 - the on-chain book records what the meter tells it; it is not a light client of the payments.
+- quote entries are TTL-extended (~7 days) but the book's totals, call counts and seen-ledger keys
+  are not: a book that goes quiet for long enough has those entries archived (restorable, not
+  lost, but not readable until restored). A production merchant would extend them on every
+  `record`; the deployed testnet book does not, and the contract source in this repo matches the
+  deployed one on purpose — we did not want the repo and the chain to disagree.
 - the oracle read is a single contract call on the testnet feed; there is no caching of the
   oracle value beyond the 60 s desk cache and no check against a second oracle.
 - prices other than XLM (USDC, EURC, TUSDC) are treated as dollars at par, which is right for
