@@ -316,13 +316,20 @@ export function createServer({
     if (!verdict.ok) {
       if (verdict.reason !== 'payment_required') log(`[meter] reject: ${verdict.reason}`);
       const memo = quotes.issue({ resource, options });
+      const terms = challenge({ resource, options, payTo: payee, memo });
+      // The body is the primary channel (readable with curl); the same terms ride
+      // along in a PAYMENT-REQUIRED header for clients that speak the x402 v2
+      // header style. Both describe exactly one quote, so they cannot disagree.
       return send(
         402,
         {
-          ...challenge({ resource, options, payTo: payee, memo }),
+          ...terms,
           error: verdict.reason === 'payment_required' ? undefined : verdict.reason,
         },
-        { 'www-authenticate': 'Payment realm="orbit-meter", scheme="stellar"' },
+        {
+          'www-authenticate': 'Payment realm="orbit-meter", scheme="stellar"',
+          'payment-required': Buffer.from(JSON.stringify(terms)).toString('base64'),
+        },
       );
     }
 
@@ -342,9 +349,7 @@ export function createServer({
       });
     }
 
-    return send(200, {
-      ...snapshot(m[2].toUpperCase()),
-      paid: {
+    const paid = {
         scheme: receipt.scheme,
         txHash: receipt.txHash,
         memo: receipt.memo,
@@ -353,8 +358,14 @@ export function createServer({
         ledger: receipt.ledger,
         confirmations: receipt.confirmations,
         from: receipt.from,
-      },
-    });
+    };
+    // x402 v2 style: the settlement receipt travels in a header as well, so a
+    // client can log it without parsing the body.
+    return send(
+      200,
+      { ...snapshot(m[2].toUpperCase()), paid },
+      { 'payment-response': Buffer.from(JSON.stringify({ success: true, ...paid })).toString('base64') },
+    );
   });
 }
 

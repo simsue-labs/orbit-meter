@@ -56,6 +56,7 @@ The verifier (`src/stellar-pay.js`) accepts a payment only when **all** of these
 | asset is an asset the quote offered, by code **and** issuer | a different token, however large, is not payment |
 | amount ≥ the quoted amount for that asset, in stroops (7 dp, BigInt) | no float arithmetic, no rounding tricks |
 | ≥ 2 ledgers deep | ~10 s of finality before the data is released |
+| (the same terms also ride in a `PAYMENT-REQUIRED` header, and the settlement in `PAYMENT-RESPONSE`) | a client that speaks the x402 header style needs no body parsing |
 | close time within 15 minutes and not in the future | a public old transaction is not a fresh receipt |
 | hash not spent before (one hash = one call = one resource) | replay and cross-resource reuse are refused |
 
@@ -73,7 +74,7 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 35 tests, no network
+npm test              # 37 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
@@ -139,7 +140,7 @@ On-chain references:
 
 ## Tests
 
-`npm test` runs 35 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 37 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -178,7 +179,7 @@ scripts/make-accounts.js     create/persist the demo's testnet accounts
 scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
-test/                  35 offline tests
+test/                  37 offline tests
 ```
 
 ## Status — what is and is not finished

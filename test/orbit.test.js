@@ -304,3 +304,28 @@ test('a quote uses the live rate when the desk has one', async () => {
     },
   );
 });
+
+test('the 402 terms ride in a PAYMENT-REQUIRED header as well as the body', async () => {
+  const verifier = fakeVerifier();
+  await withServer({ verifier, offers: [{ asset: XLM, rate: 0.35 }] }, async (base) => {
+    const res = await fetch(`${base}/v1/market/BTC`);
+    assert.equal(res.status, 402);
+    const body = await res.json();
+    const header = JSON.parse(Buffer.from(res.headers.get('payment-required'), 'base64').toString('utf8'));
+    assert.deepEqual(header.accepts[0].extra.memo, body.accepts[0].extra.memo);
+    assert.equal(header.accepts[0].maxAmountRequired, body.accepts[0].maxAmountRequired);
+  });
+});
+
+test('a paid call returns a PAYMENT-RESPONSE header with the settlement', async () => {
+  const verifier = fakeVerifier();
+  await withServer({ verifier, offers: [{ asset: XLM, rate: 0.35 }] }, async (base) => {
+    const challenge = await (await fetch(`${base}/v1/market/BTC`)).json();
+    const memo = challenge.accepts[0].extra.memo;
+    const res = await fetch(`${base}/v1/market/BTC`, { headers: { 'x-payment': paidHeader(TX, memo) } });
+    assert.equal(res.status, 200);
+    const receipt = JSON.parse(Buffer.from(res.headers.get('payment-response'), 'base64').toString('utf8'));
+    assert.equal(receipt.success, true);
+    assert.equal(receipt.txHash, TX);
+  });
+});
