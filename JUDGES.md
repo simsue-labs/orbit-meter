@@ -8,7 +8,7 @@ to be taken on trust. Every link is public and every number is reproducible offl
 ```bash
 git clone https://github.com/simsue-labs/orbit-meter && cd orbit-meter
 npm ci
-npm test        # 116 tests, no network, no keys — ~9 s
+npm test        # 127 tests, no network, no keys — ~9 s
 npm run demo    # a real payment on Stellar testnet, then the refusals
 ```
 
@@ -30,6 +30,10 @@ no paying customers yet.
 
 ## 2. Innovation (25) — new for Stellar, or a real twist?
 
+- **The shop needs no Stellar code.** A settle names a `webhookUrl`; the receipt is posted to
+  it signed with HMAC-SHA256 (timestamp inside the signature, so no replay) and retried with
+  backoff, and a dead receiver never fails a settlement that already moved money
+  (`src/webhook.js`, `examples/webhook-shop/`, `node examples/webhook-shop/run.js`).
 - **The price is on chain before you pay.** `open_quote` writes the price before the 402 goes
   out; `settle_quote` books the call only if the payment matches that quote exactly and then
   burns it, so a merchant cannot take a cheaper payment and book it as the quoted price, and a
@@ -63,7 +67,7 @@ yet) is in `README.md §Status`.
 
 ## 4. Code quality (20) — would another developer trust it and build on it?
 
-- 116 offline tests (`test/`), CI on Node 20 and 22 plus a Rust/wasm contract job
+- 127 offline tests (`test/`), CI on Node 20 and 22 plus a Rust/wasm contract job
   (`.github/workflows/`), and a fresh clone passes with two commands.
 - The verifier's acceptance table is written out in `README.md §How it works`, one row per
   check and why it exists — the code follows the table, not the other way round.

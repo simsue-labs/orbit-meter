@@ -316,6 +316,9 @@ export function createServer({
   // src/market.js reads a public spot feed and never invents a price.
   market = null,
   facilitator = null,
+  // Delivery of `call.settled` to a merchant's own webhook (src/webhook.js).
+  webhooks = null,
+  awaitWebhooks = false,
   // Which pages may call the facilitator from a browser. A shop that is a
   // static HTML file has no server to proxy its calls, so the facilitator is
   // the thing its page talks to directly. Nothing here is authenticated and
@@ -360,7 +363,7 @@ export function createServer({
 
   // The same verifier and spent-book that guard this meter also back the
   // facilitator endpoints, so a payment spent at one of them is spent at both.
-  const fac = facilitator || createFacilitator({ verifier, receipts, quotes, payee, network, priceFor: optionsForUsd, log });
+  const fac = facilitator || createFacilitator({ verifier, receipts, quotes, payee, network, priceFor: optionsForUsd, log, webhooks, awaitWebhooks });
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');

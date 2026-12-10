@@ -26,6 +26,7 @@
 // "settle" means "verify, then mark this payment spent".
 import { toStroops, fromStroops, NETWORK_PASSPHRASE } from './stellar-pay.js';
 import { assetKey, assetLabel } from './assets.js';
+import { EVENT_SETTLED, isDeliverableWebhook } from './webhook.js';
 
 export const FACILITATOR_VERSION = 2;
 
@@ -86,6 +87,13 @@ export function createFacilitator({
   payee = null,
   priceFor = null,
   network = NETWORK_PASSPHRASE,
+  // A sender from src/webhook.js. When present, a settle that names a
+  // `webhookUrl` posts the receipt to it; a failed delivery never fails the
+  // settlement, because the money has already moved.
+  webhooks = null,
+  // Tests want the delivery result in the response; a real merchant does not want
+  // its settle call held hostage by a slow receiver, so the default is fire-and-forget.
+  awaitWebhooks = false,
   log = () => {},
 } = {}) {
   if (!verifier) throw new Error('verifier is required');
@@ -213,7 +221,47 @@ export function createFacilitator({
     if (terms.quoteBound && quotes) quotes.consume(terms.memo);
     const receipt = receiptView({ receipt: verdict.receipt, resource: terms.resource, network, memo: terms.memo });
     log(`[facilitator] settled ${terms.txHash.slice(0, 12)}… ${receipt.amount} ${receipt.asset} -> ${terms.payTo.slice(0, 8)}…`);
-    return { success: true, transaction: terms.txHash, network, payer: receipt.payer, receipt };
+
+    // Hand the receipt to the merchant's own software, if it asked for that.
+    let webhook = null;
+    const url = body && body.webhookUrl;
+    if (webhooks && isDeliverableWebhook(url)) {
+      const event = {
+        event: EVENT_SETTLED,
+        transaction: terms.txHash,
+        network,
+        resource: terms.resource,
+        settledAt: new Date().toISOString(),
+        receipt,
+      };
+      const delivery = webhooks.send(url, event);
+      if (awaitWebhooks) {
+        const result = await delivery;
+        webhook = {
+          delivered: result.ok,
+          attempts: result.attempts,
+          status: result.status ?? null,
+          reason: result.reason ?? null,
+        };
+        if (!result.ok) log(`[facilitator] webhook ${url} failed after ${result.attempts} attempts: ${result.reason}`);
+      } else {
+        delivery
+          .then((result) => {
+            if (!result.ok) log(`[facilitator] webhook ${url} failed after ${result.attempts} attempts: ${result.reason}`);
+          })
+          .catch(() => {});
+        webhook = { delivered: null, pending: true };
+      }
+    }
+
+    return {
+      success: true,
+      transaction: terms.txHash,
+      network,
+      payer: receipt.payer,
+      receipt,
+      ...(webhook ? { webhook } : {}),
+    };
   }
 
   // A merchant that does not even want to price its own item: it sends a USD
