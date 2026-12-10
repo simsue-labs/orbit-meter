@@ -1,0 +1,37 @@
+name: network
+
+# The network tracker is only worth publishing if it is current. This rebuilds
+# docs/network.html and data/network.json from the chain's event stream every six
+# hours, and commits only when a number actually changed — so the live page is a
+# snapshot of the chain, not of the day it was written.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      # No key and no account are needed to read events; the scan is the whole job.
+      - run: npm run network
+      - name: Commit the snapshot when it changed
+        run: |
+          git config user.name 'orbit-meter-bot'
+          git config user.email 'simsue1234@gmail.com'
+          git add docs/network.html data/network.json
+          if git diff --cached --quiet; then
+            echo 'no change in the last window'
+          else
+            git commit -m "network: refresh the tracker from chain events ($(date -u +%Y-%m-%dT%H:%MZ))"
+            git push
+          fi

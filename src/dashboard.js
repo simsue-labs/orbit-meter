@@ -93,6 +93,7 @@ export function renderDashboard({ stats, entries = [], merchant, network, explor
   }
 
   <footer>Every row is a Stellar payment. Re-check them independently with <span class="mono">npm run audit</span>
+  · the whole network (every merchant's receipts, from chain events) is at <a href="network.html">network.html</a>
   (it re-reads each transaction from Horizon). Log: <span class="mono">${escapeHtml(stats.first || '—')}</span> → <span class="mono">${escapeHtml(stats.last || '—')}</span>.</footer>
 </main></body></html>`;
 }
