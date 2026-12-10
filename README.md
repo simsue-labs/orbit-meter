@@ -570,11 +570,17 @@ and the negative cases above.
 
 Not finished, and not claimed:
 
-- the **quote** store is in-process memory: quotes are short-lived (5 minutes) and losing them
-  costs a buyer one extra request, not money. The **spent-hash** store can persist to a file
+- by default the **quote** store is in-process memory: quotes are short-lived (5 minutes) and
+  losing one costs a buyer an extra request, not money. With a v3 book
+  (`ONCHAIN_QUOTES=1`) the price is a ledger entry instead, and a restart cannot lose it — but
+  the in-process store is still what answers the first retry, so the two are not identical.
+  The **spent-hash** store can persist to a file
   (`SPENT_LOG=spent.jsonl`, the default in `serve`/`demo`), so a restart cannot let the same
   payment buy a second call; multi-instance still needs a shared store (Redis/Postgres).
-- the served market data is **illustrative** (deterministic per symbol), not a real feed.
+- the served market data is a **real public spot feed** in `serve`/`demo` (Coinbase stats,
+  labelled with `source`, `asOf`, `cached`, `stale`, and `unavailable` when the feed is down);
+  only when a meter is built with no `market` — the offline tests — is the body the
+  deterministic illustrative snapshot, and it says so.
 - the second asset is a **test token the demo issues itself** (TUSDC). Circle's USDC/EURC are
   in the registry and settle through the same code path when `USDC_ISSUER`/`EURC_ISSUER` are
   set, but the demo does not hold real testnet USDC (there is no faucet for it).
