@@ -8,6 +8,9 @@ receipts.
 
 Built for **Stellar Hacks: Full Orbit** (2026). The Stellar rail of [MeterGate](https://github.com/simsue-labs/metergate).
 
+**Live dashboard snapshot** (a real testnet run, published by GitHub Pages):
+<https://simsue-labs.github.io/orbit-meter/>
+
 ## Why
 
 An agent that calls an API a thousand times does not want a subscription, an invoice, or a
