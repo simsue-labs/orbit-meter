@@ -1,6 +1,5 @@
 .keys/
 node_modules/
 *.log
-receipts.jsonl
 contracts/*/target/
 spent.jsonl
