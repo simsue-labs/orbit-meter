@@ -34,8 +34,9 @@ npm run audit            # 25/25 receipts re-read from Horizon (the log ships wi
 npm run quote:anchor     # commits a price, refuses a one-stroop-short payment, books the exact one
 ```
 
-The first two need nothing but Node. The third needs a funded testnet key (`.keys/merchant.secret`);
-`npm run demo` makes its own accounts from the faucet if you have none.
+The first two need nothing but Node. The third writes to Stellar, so it needs a funded merchant
+key: `npm run accounts` creates `.keys/merchant.secret` from the faucet first, then
+`npm run quote:anchor` deploys a v3 book and runs the five outcomes (about a minute on testnet).
 
 ## Who it is for
 
