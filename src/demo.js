@@ -13,6 +13,7 @@ import { createStellarVerifier } from './stellar-pay.js';
 import { createReceiptLog } from './receipts.js';
 import { fromStroops } from './assets.js';
 import { createRateDesk } from './rates.js';
+import { createMarketFeed } from './market.js';
 import { readPrice } from './reflector.js';
 import { createReceiptBook } from './receipt-book.js';
 
@@ -133,6 +134,7 @@ async function main() {
     rateDesk,
     receiptBook,
     receiptLog,
+    market: createMarketFeed(),
   });
   await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
   const base = `http://127.0.0.1:${PORT}`;
@@ -151,7 +153,7 @@ async function main() {
 
     const { res: ok, body } = await settle(`${base}/v1/market/BTC`, tx1, term.extra.memo);
     console.log(
-      `DATA     http ${ok.status} | ${body.symbol} spot ${body.spotXlmPerUnit} XLM | paid ${body.paid.amount} ${body.paid.asset} @ ledger ${body.paid.ledger} (${body.paid.confirmations} conf)`,
+      `DATA     http ${ok.status} | ${body.symbol} $${body.last} USD (${body.source}${body.stale ? ', stale' : ''}) | paid ${body.paid.amount} ${body.paid.asset} @ ledger ${body.paid.ledger} (${body.paid.confirmations} conf)`,
     );
 
     const replay = await fetch(`${base}/v1/market/BTC`, { headers: { 'x-payment': paidHeader(tx1, term.extra.memo) } });
