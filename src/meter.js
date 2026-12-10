@@ -39,7 +39,10 @@ export function createQuoteStore({ ttlMs = QUOTE_TTL_MS, max = 10000, now = () =
       const priced = options
         ? options.map((o) => ({ ...o, priceStroops: o.priceStroops ?? toStroops(o.amount) }))
         : [{ asset, priceStroops, amount: fromStroops(priceStroops), usd }];
-      quotes.set(memo, { resource, options: priced, expiresAt: now() + ttlMs, used: false, payTo });
+      // `anchored` starts unknown: whether the price reached the chain is decided
+      // after `quoteBook.open`, and a challenge that could not be anchored must not
+      // be checked against a chain entry that was never written.
+      quotes.set(memo, { resource, options: priced, expiresAt: now() + ttlMs, used: false, payTo, anchored: null });
       return memo;
     },
     // peek() answers "may this memo still pay this quote?" without spending it:
@@ -55,6 +58,12 @@ export function createQuoteStore({ ttlMs = QUOTE_TTL_MS, max = 10000, now = () =
     consume(memo) {
       const q = quotes.get(memo);
       if (q) q.used = true;
+    },
+    // true  — the price is on chain, so the payment must match it
+    // false — the chain could not be written; the call is settled the old way
+    setAnchored(memo, anchored) {
+      const q = quotes.get(memo);
+      if (q) q.anchored = Boolean(anchored);
     },
   };
 }
@@ -194,7 +203,7 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
   // The price the buyer holds is checked against the chain before Horizon is asked
   // anything: if it was never committed, or no longer matches, there is no point
   // spending a verification call on it (and no risk of serving a swapped price).
-  if (quoteBook && picked.option) {
+  if (quoteBook && picked.option && quote.anchored) {
     const anchored = await quoteBook.check({
       nonce: memo,
       resource,
@@ -243,7 +252,7 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
   // outage does not fail a paid call: the receipt is served with `chainQuote: null`
   // and the failure is logged, because the buyer has already parted with money.
   let chain = null;
-  if (quoteBook) {
+  if (quoteBook && quote.anchored) {
     chain = await quoteBook.settle({
       nonce: memo,
       resource,
@@ -522,7 +531,8 @@ export function createServer({
         const priced = issued.ok ? issued.quote.options : options;
         const expiresAt = issued.ok ? issued.quote.expiresAt : now() + QUOTE_TTL_MS;
         const opened = await quoteBook.open({ nonce: memo, resource, options: priced, expiresAt });
-        if (!opened.ok) log(`[quote-book] challenge ${memo} not on chain: ${opened.reason}`);
+        quotes.setAnchored(memo, opened.ok);
+        if (!opened.ok) log(`[quote-book] challenge ${memo} not on chain: ${opened.reason} — settled the old way`);
       }
       // The body is the primary channel (readable with curl); the same terms ride
       // along in a PAYMENT-REQUIRED header for clients that speak the x402 v2

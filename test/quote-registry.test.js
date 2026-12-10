@@ -245,3 +245,37 @@ test('/health says where the price lives, so an operator can tell at a glance', 
     assert.equal(health.quoteBook.mode, 'process');
   });
 });
+
+test('a challenge whose price could not reach the chain is settled the old way, not refused after payment', async () => {
+  // A book whose open() fails (RPC down at challenge time): the 402 still goes out,
+  // but the price is not on chain — so the meter must not refuse the paid call for a
+  // missing chain entry it never wrote. It serves, and chainQuote says null.
+  const book = {
+    kind: 'stellar:down',
+    open: async () => ({ ok: false, reason: 'chain_unavailable' }),
+    check: async () => assert.fail('a quote that was never anchored must not be checked'),
+    settle: async () => assert.fail('a quote that was never anchored must not be settled on chain'),
+  };
+  await withServer({ quoteBook: book }, async (base, state) => {
+    const challenge = await (await fetch(`${base}/v1/market/BTC`)).json();
+    const memo = challenge.accepts[0].extra.memo;
+    state.memo = memo;
+    const res = await fetch(`${base}/v1/market/BTC`, { headers: { 'x-payment': paidHeader(TX, memo) } });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).paid.chainQuote, null);
+  });
+});
+
+test('a challenge whose price did reach the chain is checked, and a missing entry is refused before serving', async () => {
+  const book = createLocalQuoteBook({ now: () => NOW });
+  await withServer({ quoteBook: book }, async (base, state) => {
+    const challenge = await (await fetch(`${base}/v1/market/BTC`)).json();
+    const memo = challenge.accepts[0].extra.memo;
+    state.memo = memo;
+    // The entry exists (open succeeded) but is deleted, i.e. the chain says unknown.
+    book.entries.delete(`${memo}_native`);
+    const res = await fetch(`${base}/v1/market/BTC`, { headers: { 'x-payment': paidHeader(TX, memo) } });
+    assert.equal(res.status, 402);
+    assert.equal((await res.json()).error, 'quote_unknown');
+  });
+});

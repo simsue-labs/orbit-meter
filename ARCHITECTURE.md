@@ -65,6 +65,7 @@ call and buys three things a database cannot:
 | Payment below the committed price | `quote_amount_mismatch`, refused before Horizon is asked | the price cannot be swapped after the fact |
 | Quote expired | `quote_expired` | a stale price is not a price |
 | Chain unreachable **after** payment | the call is served; the receipt says `chainQuote: null` | the money already moved; failing the response would take money for nothing |
+| Anchor failed **at challenge time** | the challenge goes out anyway, marked not-anchored; the paid call is settled the old way (`record`) and served | refusing a paid call for a chain entry the meter never wrote would take money and give nothing |
 | Webhook receiver down | settlement succeeds, delivery retried, `webhook.delivered: false` | the receipt is the source of truth; a shop can reconcile from `transaction` |
 
 ## What is deliberately not built
