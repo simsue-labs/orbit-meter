@@ -7,10 +7,15 @@ running and understand where the seams are.
 
 ```bash
 npm ci            # one dependency: @stellar/stellar-sdk
-npm test          # 35 offline tests, no network, ~7s
+npm test          # 141 offline tests, no network, ~9s
 npm run demo      # end-to-end on Stellar testnet, prints real tx hashes
 npm run audit     # re-reads every receipt in receipts.jsonl from Horizon
 npm run serve     # keeps the meter up on :8791 (dashboard at /)
+npm run demo:v3   # the same walkthrough with each price committed on chain (contract v3)
+npm run quote:anchor   # deploy a v3 book and print the five quote outcomes
+npm run quotes -- --all   # re-check every quote-linked call against the chain
+npm run books:cross    # a price opened in one book is unknown in another
+npm run webhooks:flush # re-deliver settlement receipts a shop has not confirmed
 ```
 
 Nothing needs an account, a key, or funds: the demo creates its own testnet accounts
@@ -27,6 +32,10 @@ multi-asset path can be exercised; without it the demo runs XLM only.
 | How is a payment believed? | `src/stellar-pay.js` — `findPayment`, `createStellarVerifier` |
 | What is written down per call? | `src/receipts.js` — `createReceiptLog` |
 | How is it shown / checked? | `src/dashboard.js`, `scripts/audit.js` |
+| Where does a quoted price live until it is paid? | `src/quote-registry.js` — a local book and the Soroban book |
+| What does the contract guarantee? | `contracts/orbit-receipt/src/lib.rs` — `open_quote`, `quote_state`, `settle_quote` |
+| How does a shop hear about a settlement? | `src/webhook.js` (signature, retries), `src/webhook-queue.js` (durable), `examples/webhook-shop/` |
+| What may each component be trusted for? | `ARCHITECTURE.md` — one row per component, plus failure modes |
 
 ## Conventions worth keeping
 
