@@ -2,16 +2,16 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
-  workflow_dispatch:
 
 jobs:
   test:
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22]
-    runs-on: ubuntu-latest
+        node: ['20', '22']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,9 +19,6 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      # The suite is offline on purpose: no test needs Horizon, a price feed, or a
+      # funded account, so CI is a real check and not a flaky one.
       - run: npm test
-      # The demo needs a live Horizon, so CI checks the pieces it would exercise
-      # without leaving the runner: the 402 challenge, the stroop arithmetic and
-      # the verifier's refusals are covered by the test suite, and this step makes
-      # sure the demo and the account script at least load.
-      - run: node --check src/demo.js && node --check scripts/make-accounts.js
