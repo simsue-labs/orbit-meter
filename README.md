@@ -150,6 +150,19 @@ rounding (never undercharges), the receipt log surviving a reload, HTML escaping
 dashboard, and the rate desk (live rate wins, a failed feed keeps the labelled fallback, the
 cache only refreshes when stale).
 
+## How this maps to the judging
+
+| Criterion | Where to look |
+| --- | --- |
+| Working product (30) | `npm test` 35/35 · `npm run demo` prints real testnet payments in two assets · `npm run audit` confirms 2/2 from Horizon |
+| Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
+| Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor |
+| Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
+
+Honest note on timing: the x402 meter and its verifier were built before the submission
+window opened. What was added to the repo during the hackathon is listed in the commit
+history with dates; nothing here is backdated.
+
 ## Layout
 
 ```
@@ -160,6 +173,7 @@ src/meter.js           HTTP 402 server, quote menu, receipt store, /stats, dashb
 src/receipts.js        append-only JSONL receipt log + aggregates
 src/dashboard.js       the HTML page (no framework, no build step)
 src/demo.js            end-to-end testnet demo
+AGENTS.md              how to run it and where the seams are (for the next developer)
 scripts/make-accounts.js     create/persist the demo's testnet accounts
 scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
