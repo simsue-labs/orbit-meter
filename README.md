@@ -11,6 +11,17 @@ Built for **Stellar Hacks: Full Orbit** (2026). The Stellar rail of [MeterGate](
 **Live dashboard snapshot** (a real testnet run, published by GitHub Pages):
 <https://simsue-labs.github.io/orbit-meter/>
 
+## Who it is for
+
+- **An API seller** (market data, model inference, an indexer, an RPC proxy) that wants to bill
+  agents per call without building accounts, invoices or a billing pipeline. The meter is the
+  whole billing system: 402, a quote, a verified receipt, a dashboard.
+- **An agent operator** who needs to let an agent buy small things safely: `src/agent.js` is a
+  budgeted client — per-call ceiling, budget, only assets it holds, cheapest acceptable price.
+- **A buyer or auditor** who does not want to trust the seller's numbers: the receipts are
+  payments, `npm run audit` re-reads them from Horizon, and the tally is also on chain in the
+  receipt book.
+
 ## Why
 
 An agent that calls an API a thousand times does not want a subscription, an invoice, or a
