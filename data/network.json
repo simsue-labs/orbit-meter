@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-10T16:55:55.052Z",
+  "generatedAt": "2026-12-10T17:05:21.611Z",
   "rpc": "https://soroban-testnet.stellar.org",
-  "latestLedger": 6179620,
+  "latestLedger": 6179734,
   "pagesScanned": 1,
   "merchants": [
     {
@@ -14,14 +14,14 @@
     }
   ],
   "network": {
-    "generatedAt": "2026-12-10T16:55:55.052Z",
+    "generatedAt": "2026-12-10T17:05:21.611Z",
     "merchants": [
       {
         "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
         "label": "Orbit Meter (testnet)",
-        "calls": 9,
+        "calls": 10,
         "totalByAsset": {
-          "native": "25253885",
+          "native": "25253985",
           "usdc": "700000",
           "TUSDC": "2500000"
         },
@@ -66,11 +66,19 @@
               "TUSDC": "2500000"
             },
             "payers": 1
+          },
+          {
+            "resource": "verify_probe",
+            "calls": 1,
+            "totalByAsset": {
+              "native": "100"
+            },
+            "payers": 1
           }
         ],
         "firstLedger": 6179532,
-        "lastLedger": 6179614,
-        "lastClosedAt": "2026-12-10T16:55:31Z"
+        "lastLedger": 6179625,
+        "lastClosedAt": "2026-12-10T16:56:16Z"
       },
       {
         "contractId": "CASGGFKEN56Q2IV2QRDKDI4IUVLLDDQZJEOSMVIQWOM4IU6FSI57ECP3",
@@ -106,14 +114,14 @@
     ],
     "totals": {
       "merchants": 2,
-      "calls": 12,
+      "calls": 13,
       "distinctPayers": 2,
       "byAsset": {
-        "native": "29453885",
+        "native": "29453985",
         "usdc": "1050000",
         "TUSDC": "2500000"
       },
-      "resources": 7
+      "resources": 8
     }
   },
   "records": [
@@ -248,6 +256,17 @@
       "closedAt": "2026-12-10T16:55:31Z",
       "txHash": "0c83f24e9745ca79b24f772407cf67748e24894eb318387637686c4a77a286ad",
       "eventId": "0026541248621879296-0000000000"
+    },
+    {
+      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
+      "resource": "verify_probe",
+      "asset": "native",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "100",
+      "ledger": 6179625,
+      "closedAt": "2026-12-10T16:56:16Z",
+      "txHash": "2ed485b391ba4e6b3849f19e3d9a70c293c4692583018ec160cb6b4164bc3205",
+      "eventId": "0026541287276589056-0000000000"
     }
   ]
 }
