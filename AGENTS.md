@@ -47,8 +47,20 @@ multi-asset path can be exercised; without it the demo runs XLM only.
 3. The challenge gains an `accepts` entry; the verifier starts accepting that asset with no
    other change. Add a test in `test/orbit.test.js` that pays in it.
 
+## Pushing, and the scheduled tracker commit
+
+`.github/workflows/network.yml` commits `docs/network.html` and `data/network.json` every six
+hours when a number changed. So a push can be rejected as non-fast-forward even when nobody else
+touched the repo — pull the bot's commit first:
+
+```bash
+git fetch origin main && git rebase origin/main
+git push origin main
+```
+
 ## What is deliberately not here
 
 In-process quote and receipt stores (correct for one instance), illustrative market data, no
-Soroban contract, no facilitator endpoint, no orchestrator. The README lists these honestly
+hosted facilitator endpoint, no orchestrator. The receipt book and the network tracker are real
+(`contracts/orbit-receipt`, `scripts/index-network.js`); the README lists what is still missing
 under "Status".
