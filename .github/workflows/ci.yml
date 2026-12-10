@@ -22,3 +22,23 @@ jobs:
       # The suite is offline on purpose: no test needs Horizon, a price feed, or a
       # funded account, so CI is a real check and not a flaky one.
       - run: npm test
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts/orbit-receipt
+      # soroban-sdk 30 refuses to build without a stellar-cli version in the
+      # environment; the check is about the build path, and this is the number the
+      # SDK itself asks for.
+      - run: cargo build --release --target wasm32v1-none
+        working-directory: contracts/orbit-receipt
+        env:
+          STELLAR_CLI_VERSION: "30.0.0"
+      - run: ls -la target/wasm32v1-none/release/*.wasm
+        working-directory: contracts/orbit-receipt

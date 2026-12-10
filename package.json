@@ -12,7 +12,9 @@
     "test": "node --test test/*.test.js",
     "serve": "node scripts/serve.js",
     "dashboard": "node scripts/export-dashboard.js",
-    "agent": "node src/agent-demo.js"
+    "agent": "node src/agent-demo.js",
+    "verify:contract": "node scripts/verify-contract.js",
+    "deploy:contract": "node scripts/deploy-receipt-contract.js"
   },
   "keywords": [
     "stellar",
