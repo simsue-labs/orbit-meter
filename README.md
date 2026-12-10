@@ -108,13 +108,14 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 82 tests, no network
+npm test              # 85 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
 npm run serve         # keep the meter up on :8791 and browse the dashboard
 npm run agent         # an agent with a $0.15/call budget buys one call, then refuses a dearer one
 npm run facilitator   # live testnet proof of verify + settle for two different merchants
+npm run example:merchant  # a shop with no Stellar code sells one call through the facilitator
 npm run dashboard     # write docs/index.html (a static snapshot: cards, per-asset split, hourly sparkline)
 ONCHAIN_RECEIPTS=1 npm run demo   # also write each call into the Soroban receipt book
 npm run audit         # re-read every receipt in receipts.jsonl from Horizon
@@ -330,9 +331,29 @@ EXTERNAL isValid=true success=true 28de55fa07ac6fec…
 Nothing here custodies funds: on Stellar the payer broadcasts the payment, so "settle" means
 "verify the chain, then mark this payment spent". The facilitator never holds a key.
 
+### What a facilitator is actually for: a shop with no Stellar code
+
+`examples/merchant-without-horizon/` is a merchant that holds no key, no Horizon client and no
+stellar-sdk. It issues its own memo, quotes its own price, and asks the facilitator to settle;
+only then does it serve. Everything about the chain is the facilitator's answer.
+
+```
+402      0.1000000 native -> GAJD5UCZ…  memo c9af5343800863fb
+PAY      e24153fb1290a2a6…
+[shop] settle refused: not_enough_confirmations:1/2 (retryable)
+[shop] settled e24153fb1290… -> serving /chart/BTC
+SERVE    http 200 BTC 64250.5 paid 0.1000000 XLM
+REPLAY   http 402 receipt_already_spent
+```
+
+- settlement: <https://stellar.expert/explorer/testnet/tx/e24153fb1290a2a60c4b90c2c00af6113c48d99357bcb2b60be1df6cacde6280>
+
+The first attempt shows the finality rule doing its job: one ledger deep is refused as retryable,
+the buyer waits, and the same payment then settles — never served early, never burned.
+
 ## Tests
 
-`npm test` runs 82 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 85 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -351,7 +372,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 82/82 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 85/85 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
@@ -387,7 +408,8 @@ scripts/verify-contract.js  check the receipt book's rules against the live cont
 scripts/index-network.js    build the public network tracker from chain events
 scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-merchant index)
 scripts/facilitator-demo.js  live testnet proof of verify + settle (quote-bound and stateless)
-test/                  82 offline tests
+examples/merchant-without-horizon/  a shop with no Stellar code, settling through the facilitator
+test/                  85 offline tests
 ```
 
 ## What was built during the submission window
@@ -440,7 +462,7 @@ Not finished, and not claimed:
 3. Swap the in-memory stores (quotes and the facilitator's spent-book) for Redis with the same
    interface, so several facilitator instances share one replay book.
 4. A real data feed behind the meter.
-5. A merchant-facing page that issues a stateless quote and hands back the facilitator payload,
-   so a static shop can sell per call without any server of its own.
+5. A static HTML shop that calls the facilitator straight from the browser (needs a CORS policy
+   and a wallet in the page), so a shop with no server at all can sell per call.
 
 MIT licensed.

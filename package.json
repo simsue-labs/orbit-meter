@@ -17,7 +17,8 @@
     "deploy:contract": "node scripts/deploy-receipt-contract.js",
     "network": "node scripts/index-network.js",
     "merchant:b": "node scripts/seed-second-merchant.js",
-    "facilitator": "node scripts/facilitator-demo.js"
+    "facilitator": "node scripts/facilitator-demo.js",
+    "example:merchant": "node examples/merchant-without-horizon/run.js"
   },
   "keywords": [
     "stellar",
