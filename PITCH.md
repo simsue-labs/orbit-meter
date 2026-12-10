@@ -40,12 +40,30 @@ tally is also written to a Soroban contract.
   and an on-chain tally. It is also a reference implementation for sellers who do not want to
   depend on a hosted facilitator.
 
+## The network view (why a merchant alone cannot build it)
+
+The hackathon's ideas page names the gap: *"agent payments dashboard — there is no public
+tracker that indexes Stellar's x402 / MPP payments yet."* Orbit Meter's receipt book publishes an
+`orbit`/`receipt` event per sale, and `npm run network` reads those events for every listed
+merchant:
+
+- **13 paid calls, 2 independent merchants, 2 payers** indexed from chain events alone
+  (2.9453985 XLM + 0.105 USDC + 0.25 TUSDC on testnet), refreshed on a schedule by a GitHub
+  Action that commits only when a number changes;
+- volume is reported **per asset**, because adding XLM to USDC would be a lie;
+- a merchant joins by being listed in `merchants.json` — it does not run this repo's code, which
+  is the difference between a tracker and a vendor dashboard.
+
+This is the piece a buyer, a market observer or a grants committee can use without trusting any
+single seller.
+
 ## Unit economics (testnet numbers, honest)
 
 - Settlement cost: one classic payment ≈ 0.00001 XLM; an on-chain record ≈ 0.001–0.002 XLM
   (Soroban resource fee, optional). At XLM ≈ $0.12 that is well under a cent per call.
 - A $0.10 call is therefore ~99% margin before the seller's own cost of serving the data.
-- Not proven: demand. There are no paying merchants yet. The dashboard currently shows our own
+- Not proven: demand. There are no paying merchants yet (the second merchant in the tracker is
+  our own testnet book). The dashboard currently shows our own
   testnet traffic, which is exactly why it labels itself a testnet run.
 
 ## What is deliberately not here yet
