@@ -500,3 +500,51 @@ test('the hourly series buckets by hour and fills the gaps with zeroes', () => {
   // Window is 23:00, 00:00, 01:00; now is 01:30 so the last bucket is 01:00.
   assert.deepEqual(series, [1, 0, 2]);
 });
+
+// ---- adversarial input ------------------------------------------------------
+test('a memo longer than a Stellar text memo cannot be used', async () => {
+  const verifier = fakeVerifier();
+  await withServer({ verifier, offers: [{ asset: XLM, rate: 0.35 }] }, async (base) => {
+    const challenge = await (await fetch(`${base}/v1/market/BTC`)).json();
+    const long = 'x'.repeat(29); // 28 bytes is the Stellar limit for a text memo
+    const header = Buffer.from(JSON.stringify({ txHash: TX, memo: long })).toString('base64');
+    const res = await fetch(`${base}/v1/market/BTC`, { headers: { 'x-payment': header } });
+    assert.equal(res.status, 402);
+    assert.equal((await res.json()).error, 'missing_memo');
+    assert.equal(verifier.calls.length, 0);
+  });
+});
+
+test('a garbage payment header is refused without reaching the chain', async () => {
+  const verifier = fakeVerifier();
+  await withServer({ verifier, offers: [{ asset: XLM, rate: 0.35 }] }, async (base) => {
+    const res = await fetch(`${base}/v1/market/BTC`, { headers: { 'x-payment': 'not-base64-json' } });
+    assert.equal(res.status, 402);
+    assert.equal((await res.json()).error, 'malformed_payment');
+    assert.equal(verifier.calls.length, 0);
+  });
+});
+
+test('an absurd price cannot be quoted: only configured list prices are used', async () => {
+  const verifier = fakeVerifier();
+  await withServer({ verifier, offers: [{ asset: XLM, rate: 0.35 }], usdPrice: 0.1 }, async (base) => {
+    // The resource name is data, never a price: /v1/market/BTC?price=0 must not change it.
+    const body = await (await fetch(`${base}/v1/market/BTC?price=0&usd=0`)).json();
+    assert.equal(body.accepts[0].maxAmountRequired, '0.2857143');
+  });
+});
+
+test('a resource that is not one of ours is a 404, not a quote', async () => {
+  const verifier = fakeVerifier();
+  await withServer({ verifier, offers: [{ asset: XLM, rate: 0.35 }] }, async (base) => {
+    assert.equal((await fetch(`${base}/v1/free/BTC`)).status, 404);
+    assert.equal((await fetch(`${base}/v1/market/${'A'.repeat(40)}`)).status, 404);
+    assert.equal(verifier.calls.length, 0);
+  });
+});
+
+test('a huge amount is compared as an integer, not a float', () => {
+  // 2^53 + 1 stroops would round if anyone used Number arithmetic.
+  assert.equal(toStroops('9007199254740993.0000000'), 90071992547409930000000n);
+  assert.ok(toStroops('9007199254740993.0000000') > toStroops('9007199254740992.0000000'));
+});

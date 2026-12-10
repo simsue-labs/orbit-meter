@@ -99,7 +99,7 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 47 tests, no network
+npm test              # 52 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
@@ -231,7 +231,7 @@ Horizon first and then records; `require_auth` keeps the book writable only by t
 
 ## Tests
 
-`npm test` runs 47 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 52 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -240,7 +240,9 @@ quote bound to another resource, header without a memo — plus the menu: a quot
 assets, an asset named that the quote does not offer, a buyer that names none, USD→asset
 rounding (never undercharges), the receipt log surviving a reload, HTML escaping in the
 dashboard, and the rate desk (live rate wins, a failed feed keeps the labelled fallback, the
-cache only refreshes when stale).
+cache only refreshes when stale), and an adversarial block: an over-long memo, a garbage
+payment header, a query string that tries to move the price, a resource that is not ours, and an
+amount beyond 2^53 (compared as an integer, never a float).
 
 - **One-page pitch** (who pays, unit economics, what is unproven): [PITCH.md](PITCH.md)
 
@@ -278,7 +280,7 @@ scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
 scripts/verify-contract.js  check the receipt book's rules against the live contract
-test/                  47 offline tests
+test/                  52 offline tests
 ```
 
 ## Status — what is and is not finished
