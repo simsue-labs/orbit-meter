@@ -16,6 +16,7 @@ import { createStellarVerifier, toStroops, fromStroops, NETWORK_PASSPHRASE } fro
 import { assetKey, assetLabel, quoteOptions } from './assets.js';
 import { summarize, hourlySeries } from './receipts.js';
 import { renderDashboard } from './dashboard.js';
+import { createFacilitator } from './facilitator.js';
 
 const QUOTE_TTL_MS = Number(process.env.QUOTE_TTL_MS || 5 * 60 * 1000);
 const RECEIPT_TTL_MS = Number(process.env.RECEIPT_TTL_MS || 24 * 60 * 60 * 1000);
@@ -261,6 +262,7 @@ export function createServer({
   usdPremiumPrice = 0.25,
   receiptLog = null,
   networkView = null,
+  facilitator = null,
   network = NETWORK_PASSPHRASE,
   explorerBase = 'https://stellar.expert/explorer/testnet/tx',
   log = (line) => console.log(line),
@@ -269,6 +271,9 @@ export function createServer({
   if (!payee) throw new Error('payee is required');
   if (!verifier) throw new Error('verifier is required');
   const multi = Array.isArray(offers) && offers.length > 0;
+  // The same verifier and spent-book that guard this meter also back the
+  // facilitator endpoints, so a payment spent at one of them is spent at both.
+  const fac = facilitator || createFacilitator({ verifier, receipts, quotes, payee, network, log });
 
   const optionsFor = (tier) => {
     if (!multi) {
@@ -299,6 +304,21 @@ export function createServer({
       res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'content-length': Buffer.byteLength(html) });
       res.end(html);
     };
+    const readJson = async (limit = 64 * 1024) => {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > limit) throw new Error('body_too_large');
+        chunks.push(chunk);
+      }
+      if (!chunks.length) return {};
+      try {
+        return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        throw new Error('invalid_json');
+      }
+    };
 
     if (url.pathname === '/health') {
       return send(200, {
@@ -307,7 +327,28 @@ export function createServer({
         payee,
         accepts: optionsFor('market').map((o) => ({ asset: assetLabel(o.asset), amount: o.amount })),
         rates: rateDesk ? rateDesk.rates() : undefined,
+        facilitator: { supported: '/facilitator/supported', verify: '/facilitator/verify', settle: '/facilitator/settle' },
       });
+    }
+
+    // The facilitator surface: another merchant can verify and settle Stellar
+    // payments here without running Horizon logic of its own.
+    if (url.pathname === '/facilitator/supported') {
+      return send(200, fac.supported());
+    }
+
+    if (url.pathname === '/facilitator/verify' || url.pathname === '/facilitator/settle') {
+      if (req.method !== 'POST') {
+        return send(405, { error: 'method_not_allowed', allow: 'POST' }, { allow: 'POST' });
+      }
+      let body;
+      try {
+        body = await readJson();
+      } catch (err) {
+        return send(400, { error: err.message });
+      }
+      const out = url.pathname.endsWith('/verify') ? await fac.verify(body) : await fac.settle(body);
+      return send(200, out);
     }
 
     if (url.pathname === '/stats') {

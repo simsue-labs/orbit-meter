@@ -38,7 +38,10 @@ tally is also written to a Soroban contract.
 - Orbit Meter covers the other half: **classic assets**, the ones an agent most likely already
   holds, with a memo-bound receipt, issuer pinning, a receipt log, a dashboard, an audit script
   and an on-chain tally. It is also a reference implementation for sellers who do not want to
-  depend on a hosted facilitator.
+  depend on a hosted facilitator — and it now **offers a facilitator of its own** for classic
+  assets: `POST /facilitator/verify` (repeatable) and `POST /facilitator/settle` (once, over a
+  shared spent-book), for a quote this server issued or for a merchant that brings its own terms
+  and its own payee. A static shop can therefore sell per call without running Horizon code.
 
 ## The network view (why a merchant alone cannot build it)
 
