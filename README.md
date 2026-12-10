@@ -154,6 +154,13 @@ STATS    2 paid calls, $0.3500, 1 payer(s)
          TUSDC  1 call(s)  0.2500000  $0.2500
 ```
 
+A spent hash is remembered across a restart (`spent.jsonl`), so the same payment cannot buy a
+second call after a crash:
+
+```
+REPLAY-AFTER-RESTART /v1/market/BTC a81f6571077a… 402 receipt_already_spent
+```
+
 `npm run audit` on the receipt log those calls wrote:
 
 ```
