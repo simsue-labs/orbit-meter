@@ -283,6 +283,18 @@ scripts/verify-contract.js  check the receipt book's rules against the live cont
 test/                  52 offline tests
 ```
 
+## What was built during the submission window
+
+Full Orbit scores only work done between 2026-12-14 16:00 UTC and 2026-12-29 20:00 UTC, so this
+section is filled in as commits land in that window; the commit dates are the record. Everything
+before it (the 402 meter, the verifier, the multi-asset menu, the dashboard and audit, the
+Reflector price, the receipt book, the buyer agent) was built ahead of the window and is labelled
+as such rather than backdated.
+
+| Date (UTC) | Commit | What it added |
+| --- | --- | --- |
+| _(window opens)_ | — | — |
+
 ## Status — what is and is not finished
 
 Finished and exercised on testnet: the 402 handshake, the quote menu in two assets, quote
