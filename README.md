@@ -99,7 +99,7 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 44 tests, no network
+npm test              # 46 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
@@ -224,7 +224,7 @@ Horizon first and then records; `require_auth` keeps the book writable only by t
 
 ## Tests
 
-`npm test` runs 44 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 46 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -269,7 +269,7 @@ scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
 scripts/verify-contract.js  check the receipt book's rules against the live contract
-test/                  44 offline tests
+test/                  46 offline tests
 ```
 
 ## Status — what is and is not finished
@@ -281,8 +281,10 @@ and the negative cases above.
 
 Not finished, and not claimed:
 
-- the quote and receipt stores are **in-process memory**; a restart forgets spent hashes.
-  A single instance is correct; multi-instance needs a shared store (Redis/Postgres).
+- the **quote** store is in-process memory: quotes are short-lived (5 minutes) and losing them
+  costs a buyer one extra request, not money. The **spent-hash** store can persist to a file
+  (`SPENT_LOG=spent.jsonl`, the default in `serve`/`demo`), so a restart cannot let the same
+  payment buy a second call; multi-instance still needs a shared store (Redis/Postgres).
 - the served market data is **illustrative** (deterministic per symbol), not a real feed.
 - the second asset is a **test token the demo issues itself** (TUSDC). Circle's USDC/EURC are
   in the registry and settle through the same code path when `USDC_ISSUER`/`EURC_ISSUER` are

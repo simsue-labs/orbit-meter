@@ -461,3 +461,26 @@ test('a dry run quotes without paying', async () => {
   assert.equal(res.dryRun, true);
   assert.equal(res.wouldPay.asset, 'XLM');
 });
+
+// ---- receipts that survive a restart ---------------------------------------
+test('a spent hash is still spent after the process restarts', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-spent-'));
+  const file = path.join(dir, 'spent.jsonl');
+  const before = createReceiptStore({ file, now: () => 1_000 });
+  assert.equal(before.reserve(TX, '/v1/market/BTC').ok, true);
+  before.commit(TX);
+  // A new process reads the same file.
+  const after = createReceiptStore({ file, now: () => 2_000 });
+  assert.equal(after.wasSpent(TX, '/v1/market/BTC'), 'receipt_already_spent');
+  assert.equal(after.wasSpent(TX, '/v1/deep/BTC'), 'receipt_bound_to_other_resource');
+});
+
+test('an in-flight hash is not persisted, so a crashed attempt can be retried', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-inflight-'));
+  const file = path.join(dir, 'spent.jsonl');
+  const store = createReceiptStore({ file, now: () => 1_000 });
+  store.reserve(TX, '/v1/market/BTC');
+  store.release(TX); // the payment never reached finality
+  const after = createReceiptStore({ file, now: () => 2_000 });
+  assert.equal(after.wasSpent(TX, '/v1/market/BTC'), null);
+});

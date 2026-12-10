@@ -6,7 +6,7 @@
 // server reads the merchant's public key out of it and never signs anything.
 import fs from 'node:fs';
 import { Keypair } from '@stellar/stellar-sdk';
-import { createServer } from '../src/meter.js';
+import { createServer, createReceiptStore } from '../src/meter.js';
 import { createStellarVerifier } from '../src/stellar-pay.js';
 import { createReceiptLog } from '../src/receipts.js';
 import { createRateDesk } from '../src/rates.js';
@@ -54,6 +54,7 @@ setInterval(() => rateDesk.refresh().catch(() => {}), 60_000).unref();
 
 const server = createServer({
   verifier: createStellarVerifier({ minConfirmations: Number(process.env.MIN_CONFIRMATIONS || 2) }),
+  receipts: createReceiptStore({ file: process.env.SPENT_LOG || 'spent.jsonl' }),
   payee: merchant.publicKey(),
   offers,
   rateDesk,

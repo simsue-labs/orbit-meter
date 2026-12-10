@@ -11,6 +11,7 @@
 // cannot substitute another token.
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { createStellarVerifier, toStroops, fromStroops, NETWORK_PASSPHRASE } from './stellar-pay.js';
 import { assetKey, assetLabel, quoteOptions } from './assets.js';
 import { summarize } from './receipts.js';
@@ -56,8 +57,30 @@ export function createQuoteStore({ ttlMs = QUOTE_TTL_MS, max = 10000, now = () =
   };
 }
 
-export function createReceiptStore({ ttlMs = RECEIPT_TTL_MS, max = 10000, now = () => Date.now() } = {}) {
+export function createReceiptStore({ ttlMs = RECEIPT_TTL_MS, max = 10000, now = () => Date.now(), file = null } = {}) {
   const records = new Map(); // txHash -> { resource, state, at }
+  // A spent payment hash must survive a restart, or the same payment could buy a
+  // second call after a crash. `file` is an append-only JSONL of spent hashes;
+  // without it the store is the in-memory one it always was.
+  if (file) {
+    try {
+      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        const r = JSON.parse(line);
+        if (r && r.txHash && now() - r.at < ttlMs) records.set(r.txHash, { resource: r.resource, state: 'used', at: r.at });
+      }
+    } catch {
+      // A missing file is a fresh start, and a torn line is skipped by the JSON catch.
+    }
+  }
+  const persist = (txHash, record) => {
+    if (!file) return;
+    try {
+      fs.appendFileSync(file, `${JSON.stringify({ txHash, resource: record.resource, at: record.at })}\n`, { mode: 0o600 });
+    } catch {
+      // Never fail a served call because the bookkeeping file is unwritable.
+    }
+  };
   const sweep = () => {
     const cutoff = now() - ttlMs;
     for (const [k, r] of records) if (r.at < cutoff) records.delete(k);
@@ -82,6 +105,7 @@ export function createReceiptStore({ ttlMs = RECEIPT_TTL_MS, max = 10000, now = 
       if (r) {
         r.state = 'used';
         r.at = now();
+        persist(txHash, r);
       }
     },
     release(txHash) {

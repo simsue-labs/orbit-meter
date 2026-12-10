@@ -8,7 +8,7 @@
 // network, which is the testnet on purpose (no funds, free accounts).
 import { Keypair, Horizon, TransactionBuilder, Networks, Operation, Asset, BASE_FEE, Memo } from '@stellar/stellar-sdk';
 import fs from 'node:fs';
-import { createServer } from './meter.js';
+import { createServer, createReceiptStore } from './meter.js';
 import { createStellarVerifier } from './stellar-pay.js';
 import { createReceiptLog } from './receipts.js';
 import { fromStroops } from './assets.js';
@@ -125,6 +125,7 @@ async function main() {
   const verifier = createStellarVerifier({ minConfirmations: 2 });
   const server = createServer({
     verifier,
+    receipts: createReceiptStore({ file: process.env.SPENT_LOG || 'spent.jsonl' }),
     payee: merchant.publicKey(),
     offers,
     usdPrice: USD_PRICE,
