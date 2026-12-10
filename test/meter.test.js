@@ -110,6 +110,8 @@ test('a payment to another address is refused (payee swap)', async () => {
   assert.equal((await verify({ ops: [payment({ to: 'GSOMEONEELSE' })] })).reason, 'payment_not_found');
 });
 
+// Refused with a sharper reason than "not found": a payment did reach the payee,
+// but not in an asset the quote offered.
 test('a payment in another asset is refused, however large', async () => {
   const found = findPayment({
     transaction: txRecord(),
@@ -119,7 +121,7 @@ test('a payment in another asset is refused, however large', async () => {
     priceStroops: 10_000_000n,
     memo: MEMO,
   });
-  assert.equal(found.reason, 'payment_not_found');
+  assert.equal(found.reason, 'asset_not_quoted');
 });
 
 test('underpayment is measured in stroops', async () => {

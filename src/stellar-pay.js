@@ -56,26 +56,52 @@ export function sameAsset(op, asset) {
  * `record` is what Horizon returns for GET /transactions/{hash} plus
  * .operations() — the tests feed it straight in.
  */
-export function findPayment({ transaction, operations, payee, asset, priceStroops, memo }) {
+export function findPayment({
+  transaction,
+  operations,
+  payee,
+  asset,
+  assets,
+  priceStroops,
+  priceStroopsByKey,
+  memo,
+}) {
   if (!transaction.successful) return { ok: false, reason: 'tx_failed' };
   if (String(transaction.memo || '') !== String(memo)) {
     return { ok: false, reason: `memo_mismatch:${transaction.memo || 'none'}` };
   }
+  // One asset or a menu of them: the payment operation itself says which asset
+  // was used, so a buyer that does not name one still settles in the asset it
+  // actually sent — and only in an asset the quote offered.
+  const menu = assets && assets.length ? assets : [asset];
+  let sawPaymentToPayee = false;
   for (const op of operations) {
     if (op.type !== 'payment') continue;
     if (op.to !== payee) continue;
-    if (!sameAsset(op, asset)) continue;
+    sawPaymentToPayee = true;
+    const match = menu.find((candidate) => sameAsset(op, candidate));
+    if (!match) continue;
     const paid = toStroops(op.amount);
     if (paid === null) continue;
-    if (paid < BigInt(priceStroops)) {
-      return { ok: false, reason: `underpaid:${op.amount}` };
+    const required = priceStroopsByKey
+      ? priceStroopsByKey[assetKeyOf(match)]
+      : priceStroops;
+    if (required == null) continue;
+    if (paid < BigInt(required)) {
+      return { ok: false, reason: `underpaid:${op.amount}`, assetMatched: match };
     }
     return {
       ok: true,
+      asset: match,
       payment: { from: op.from, to: op.to, amount: op.amount, amountStroops: paid.toString(), opId: op.id },
     };
   }
+  if (sawPaymentToPayee) return { ok: false, reason: 'asset_not_quoted' };
   return { ok: false, reason: 'payment_not_found' };
+}
+
+function assetKeyOf(asset) {
+  return !asset || asset.type === 'native' ? 'native' : `${asset.code}:${asset.issuer}`;
 }
 
 /**
@@ -94,7 +120,7 @@ export function createStellarVerifier({
 
   return {
     network: NETWORK_PASSPHRASE,
-    async verify({ txHash, payee, asset = { type: 'native' }, priceStroops, memo }) {
+    async verify({ txHash, payee, asset = { type: 'native' }, assets = null, priceStroops, priceStroopsByKey = null, memo }) {
       if (!/^[0-9a-f]{64}$/i.test(String(txHash || ''))) return { ok: false, reason: 'bad_tx_hash' };
 
       let tx;
@@ -109,7 +135,16 @@ export function createStellarVerifier({
         return { ok: false, reason: `horizon_unavailable:${status || err.message}` };
       }
 
-      const found = findPayment({ transaction: tx, operations, payee, asset, priceStroops, memo });
+      const found = findPayment({
+        transaction: tx,
+        operations,
+        payee,
+        asset,
+        assets,
+        priceStroops,
+        priceStroopsByKey,
+        memo,
+      });
       if (!found.ok) return found;
 
       // Depth: Stellar closes a ledger every ~5s; a payment two ledgers back is
@@ -144,7 +179,7 @@ export function createStellarVerifier({
           confirmations,
           closedAt,
           memo,
-          asset,
+          asset: found.asset || asset,
           amount: found.payment.amount,
           amountStroops: found.payment.amountStroops,
           from: found.payment.from,

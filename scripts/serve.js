@@ -1,0 +1,69 @@
+// Run the meter as a merchant would: on a port, with the receipt log it keeps.
+//
+//   npm run serve           # http://127.0.0.1:8791/  (dashboard), /stats, /v1/market/:sym
+//
+// PAYEE_SECRET (a Stellar secret) is only needed to *verify* payments — the
+// server reads the merchant's public key out of it and never signs anything.
+import fs from 'node:fs';
+import { Keypair } from '@stellar/stellar-sdk';
+import { createServer } from '../src/meter.js';
+import { createStellarVerifier } from '../src/stellar-pay.js';
+import { createReceiptLog } from '../src/receipts.js';
+import { createRateDesk } from '../src/rates.js';
+
+const PORT = Number(process.env.PORT || 8791);
+const RECEIPT_LOG = process.env.RECEIPT_LOG || 'receipts.jsonl';
+
+const secret = process.env.PAYEE_SECRET || (() => {
+  try {
+    return fs.readFileSync('.keys/merchant.secret', 'utf8').trim();
+  } catch {
+    return null;
+  }
+})();
+if (!secret) {
+  console.error('need a merchant account: run "npm run accounts" or set PAYEE_SECRET');
+  process.exit(2);
+}
+const merchant = Keypair.fromSecret(secret);
+
+const offers = [{ asset: { type: 'native', symbol: 'XLM' }, rate: Number(process.env.XLM_USD || 0.35) }];
+const demoIssuer = process.env.DEMO_ISSUER || (() => {
+  try {
+    return fs.readFileSync('.keys/demo_issuer.pub', 'utf8').trim();
+  } catch {
+    return null;
+  }
+})();
+if (demoIssuer) {
+  offers.push({
+    asset: { type: 'credit_alphanum4', code: 'TUSDC', issuer: demoIssuer, symbol: 'TUSDC' },
+    rate: 1,
+  });
+}
+
+// Live XLM/USD (Coinbase spot, cached 60s), with the static rate as the floor.
+const rateDesk = createRateDesk({
+  fallback: { XLM: Number(process.env.XLM_USD || 0.35), TUSDC: 1 },
+  symbols: ['XLM'],
+});
+await rateDesk.refresh();
+setInterval(() => rateDesk.refresh().catch(() => {}), 60_000).unref();
+
+const server = createServer({
+  verifier: createStellarVerifier({ minConfirmations: Number(process.env.MIN_CONFIRMATIONS || 2) }),
+  payee: merchant.publicKey(),
+  offers,
+  rateDesk,
+  usdPrice: Number(process.env.USD_PRICE || 0.1),
+  usdPremiumPrice: Number(process.env.USD_PREMIUM || 0.25),
+  receiptLog: createReceiptLog({ file: RECEIPT_LOG }),
+});
+
+server.listen(PORT, () => {
+  console.log(`Orbit Meter on http://127.0.0.1:${PORT}`);
+  console.log(`  dashboard  /            stats  /stats`);
+  console.log(`  payee      ${merchant.publicKey()}`);
+  console.log(`  accepts    ${offers.map((o) => (o.asset.type === 'native' ? 'XLM' : o.asset.code)).join(', ')}`);
+  console.log(`  log        ${RECEIPT_LOG}`);
+});

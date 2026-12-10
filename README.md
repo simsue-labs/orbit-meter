@@ -1,47 +1,49 @@
-# MeterGate (Stellar) — pay-per-call data, paid on Stellar
+# Orbit Meter — pay-per-call data for agents, settled on Stellar
 
-A market-data API that costs one small payment **per call**, priced and settled on Stellar.
-The buyer asks for data, gets HTTP **402** with the price and a **memo nonce**, sends the
-payment in a Stellar transaction carrying that memo, and presents the transaction hash. The
-server reads the chain through Horizon and only then serves the data.
+A market-data API that costs one small payment **per call**. The buyer asks; the meter answers
+HTTP **402** with a price and a **memo nonce**; the buyer pays on Stellar carrying that memo;
+the meter reads the chain and only then serves the data. Every call leaves a receipt that
+anyone can re-check against Horizon — the dashboard below is built from nothing but those
+receipts.
 
-This is the Stellar rail of [MeterGate](https://github.com/simsue-labs/metergate) (the x402
-meter for EVM chains). The idea is the same — an autonomous agent should be able to buy one
-API call without a subscription, an invoice, or a human — but the receipt is a **Stellar
-payment**, and the quote travels in the payment's own memo.
-
-Built for **Stellar Hacks: Full Orbit** (2026), the 2026 year-in-review hackathon.
+Built for **Stellar Hacks: Full Orbit** (2026). The Stellar rail of [MeterGate](https://github.com/simsue-labs/metergate).
 
 ## Why
 
-Agents that call APIs need to pay in units far smaller than a subscription. x402 (HTTP 402)
-is becoming the standard handshake for that on EVM chains. Stellar has the properties that
-make it a good settlement layer for machine payments: ~5 second finality, deterministic
-fees, and a 28-byte memo field that can carry a quote reference on-chain.
+An agent that calls an API a thousand times does not want a subscription, an invoice, or a
+human. x402 (HTTP 402) is becoming the handshake for that, but on Stellar the payment itself
+can carry the quote: the memo field is on-chain, 28 bytes, and free.
 
-The memo is the interesting part. On EVM x402 flows the buyer signs an authorization and the
-server has to reconstruct what was authorized. On Stellar the payment **itself** carries the
-nonce of the quote it pays, so:
+Three things follow, and they are the point of this repo:
 
-- a payment for `/v1/market/BTC` cannot be presented for `/v1/deep/BTC`;
-- a quote cannot be paid twice, because consuming it consumes the nonce;
-- a public transaction hash is not a reusable receipt, because it is tied to one quote and
-  one resource and is only valid while it is fresh.
+1. **The receipt is the payment.** A payment for `/v1/market/BTC` carries that quote's nonce,
+   so it cannot be presented for `/v1/deep/BTC`, cannot be paid twice, and is not a reusable
+   hash. No receipt database is trusted — the chain is asked.
+2. **One price, any dollar.** The quote is a *menu*: the same USD list price in XLM, USDC,
+   EURC, or a test token. The buyer pays in the asset it holds, and the verifier pins code
+   **and** issuer, so a token that merely calls itself USDC is refused. XLM is priced from a
+   live feed (Coinbase spot, cached 60 s) with a static rate as the floor, and `/health` says
+   whether a quote came from the feed or the fallback.
+3. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
+   and the dashboard are computed from it, and `npm run audit` re-reads every line from
+   Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
 
 ## How it works
 
 ```
-buyer                                    meter (this repo)                Stellar
-  |  GET /v1/market/BTC ----------------------> |                            |
-  |  <---- 402 {price 1.00 XLM, payTo, memo: n} |                            |
-  |                                             |                            |
-  |  payment 1.5 XLM, memo n ----------------------------------------------> |
-  |  <-------------------------------------------- tx hash, ledger L         |
-  |                                             |                            |
-  |  GET /v1/market/BTC  X-PAYMENT: {tx, m: n} -> |  GET /transactions/{tx} -> |
-  |                                             |  GET /transactions/{tx}/operations
-  |                                             |  GET /ledgers?order=desc  |
-  |  <---- 200 {data, paid: {tx, ledger, ...}}   |                            |
+buyer                                      meter (this repo)                 Stellar
+  |  GET /v1/market/BTC ------------------------> |                             |
+  |  <-- 402 { accepts: [0.2857143 XLM,           |                             |
+  |             0.1000000 USDC:G…], memo: n }     |                             |
+  |                                               |                             |
+  |  payment 0.2857143 XLM (or 0.1 USDC), memo n -----------------------------> |
+  |  <--------------------------------------------- tx hash, ledger L           |
+  |                                               |                             |
+  |  GET /v1/market/BTC  X-PAYMENT: {tx, memo, asset?} -> |  GET /transactions/{tx}
+  |                                               |  GET /transactions/{tx}/operations
+  |                                               |  GET /ledgers?order=desc    |
+  |  <-- 200 {data, paid: {tx, ledger, asset}}    |                             |
+  |                                               |  append receipt -> receipts.jsonl
 ```
 
 The verifier (`src/stellar-pay.js`) accepts a payment only when **all** of these hold:
@@ -51,106 +53,150 @@ The verifier (`src/stellar-pay.js`) accepts a payment only when **all** of these
 | transaction succeeded | a failed transaction moved nothing |
 | memo equals the quote nonce | the payment must carry the quote it is paying |
 | a `payment` operation to the payee | payee swap is refused |
-| asset is the quoted asset (code **and** issuer) | a different token, however large, is not payment |
-| amount ≥ price, compared in stroops (7 dp, BigInt) | no float arithmetic, no rounding tricks |
+| asset is an asset the quote offered, by code **and** issuer | a different token, however large, is not payment |
+| amount ≥ the quoted amount for that asset, in stroops (7 dp, BigInt) | no float arithmetic, no rounding tricks |
 | ≥ 2 ledgers deep | ~10 s of finality before the data is released |
 | close time within 15 minutes and not in the future | a public old transaction is not a fresh receipt |
 | hash not spent before (one hash = one call = one resource) | replay and cross-resource reuse are refused |
 
-A payment that has not reached finality yet does **not** burn the quote, so a buyer can retry
-the same payment instead of paying twice (`peek`/`consume` in `src/meter.js`).
+A payment that has not reached finality does **not** burn the quote, so a buyer can retry the
+same payment instead of paying twice (`peek`/`consume` in `src/meter.js`).
+
+A buyer may name the asset it paid in (`{"txHash","memo","asset":"TUSDC"}`). If it names
+none, the whole menu is checked against the transaction's operations — the chain says which
+asset was used, not the client.
 
 ## How to run
 
-Requires Node 20 or newer. No keys, no funds, no accounts: everything below runs on Stellar
-**testnet**, where XLM comes from Friendbot for free.
+Requires Node 20 or newer. No keys, no funds: everything runs on Stellar **testnet**, where
+XLM comes from Friendbot for free and the demo token is issued by the demo itself.
 
 ```bash
 npm install
-npm test          # 19 tests, no network
-npm run demo      # end to end on testnet: real accounts, real payment, real verification
+npm test              # 35 tests, no network
+npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
+npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
+npm run demo          # end to end on testnet: two assets, real payments, real receipts
+npm run serve         # keep the meter up on :8791 and browse the dashboard
+npm run audit         # re-read every receipt in receipts.jsonl from Horizon
 ```
 
-`npm run demo` does this and prints it:
+`npm run demo` starts the meter on `127.0.0.1:8791` and prints:
 
-1. starts the meter on `127.0.0.1:8791` with a random-or-persisted merchant account;
-2. requests `/v1/market/BTC` and prints the 402 terms with the quote memo;
-3. sends **1.50 testnet XLM** with that memo and submits it to Horizon;
-4. retries until the payment is two ledgers deep, then gets **200** with the data and the
-   receipt (tx hash, ledger, confirmations, payer);
-5. replays the same hash → **402 `receipt_already_spent`**;
-6. pays 1.50 XLM against a 2.00 XLM quote → **402 `underpaid`**;
-7. pays with the wrong memo → **402 `memo_mismatch`**.
+1. a 402 offering the same USD price in **XLM and TUSDC**, both against one memo;
+2. a real XLM payment for the XLM option → **200** with the data and the receipt;
+3. replay of the same hash → **402 `receipt_already_spent`**;
+4. a real TUSDC payment for a second quote → **200** in the second asset;
+5. a payment carrying the wrong memo → **402 `memo_mismatch`**;
+6. a payment one stroop short → **402 `underpaid`**;
+7. `/stats`: paid calls, USD total, unique payers, and the split by asset.
 
-To keep the same accounts across runs (so the README's addresses and hashes stay meaningful):
-
-```bash
-npm run accounts          # writes .keys/payer.secret, .keys/merchant.secret (0600, git-ignored)
-npm run demo
-```
+While it runs, open <http://127.0.0.1:8791/> for the HTML dashboard and
+<http://127.0.0.1:8791/stats> for the JSON.
 
 Environment: `HORIZON_URL` (default `https://horizon-testnet.stellar.org`), `PORT`,
-`PRICE_XLM`, `PREMIUM_XLM`, `QUOTE_TTL_MS`, `RECEIPT_TTL_MS`.
+`USD_PRICE`, `USD_PREMIUM`, `XLM_USD` (USD per XLM used for the quote), `DEMO_ISSUER`,
+`RECEIPT_LOG`, `QUOTE_TTL_MS`, `RECEIPT_TTL_MS`, `USDC_ISSUER`, `EURC_ISSUER`.
 
-## Evidence from a real run (testnet)
-
-Run of 2026-12-10 23:2x KST, unedited output of `npm run demo`:
+## Evidence from a real run (testnet, 2026-12-11 00:36 KST)
 
 ```
-402      stellar 1.00 native -> GAJD5UCZ6ECZ…  memo "3af819abb2e05a3a"
-PAY      sent 1.50 XLM with memo "3af819abb2e05a3a" -> 42bc2fcce442ed0505ea10c1b477a1044932c758ceb6df9ccc4d182ed3f75c6c
-WAIT     one ledger to close (finality)…
-DATA     http 200 | BTC spot 1.3549 XLM | paid 1.5000000 XLM @ ledger 6177529 (2 conf)
+rate     XLM $0.117902 (feed)
+402      2 option(s): 0.8482268 XLM | 0.1000000 TUSDC  memo "…"
+PAY      sent 0.8482268 XLM with memo -> a2eeeb99a0d47e3304aa9219984df66f4a34718cfec8b29db5e0f78f7bf554a3
+DATA     http 200 | BTC spot 1.3549 XLM | paid 0.8482268 XLM @ ledger 6178658 (2 conf)
 REPLAY   same hash again -> http 402 "receipt_already_spent"
-UNDERPAY 2.00 XLM asked, 1.50 sent -> http 402 "underpaid:1.5000000"
+PAY-2    sent 0.2500000 TUSDC with the same quote's memo -> 9ad81edc8800bb48c243239797d6363fbec644e78e2b08cbcefe81cbb397007e
+DATA-2   http 200 | paid 0.2500000 TUSDC @ ledger 6178660
 MEMO     payment memo "not-the-nonce" vs quote -> http 402 "memo_mismatch:not-the-nonce"
+UNDERPAY asked 0.8482268 XLM, sent 0.8482267 -> http 402 "underpaid:0.8482267"
+
+STATS    2 paid calls, $0.3500, 1 payer(s)
+         XLM    1 call(s)  0.8482268  $0.1000
+         TUSDC  1 call(s)  0.2500000  $0.2500
 ```
 
-- payment: <https://stellar.expert/explorer/testnet/tx/42bc2fcce442ed0505ea10c1b477a1044932c758ceb6df9ccc4d182ed3f75c6c>
+`npm run audit` on the receipt log those calls wrote:
+
+```
+OK       a2eeeb99a0d4… 0.8482268 XLM /v1/market/BTC
+OK       9ad81edc8800… 0.2500000 TUSDC /v1/deep/BTC
+
+2/2 receipts confirmed on https://horizon-testnet.stellar.org/
+```
+
+An earlier run at a static 0.35 USD/XLM (`1dd9785d…` ledger 6178598, `23452e4b…` ledger
+6178600) is in the same log history.
+
+On-chain references:
+
+- XLM receipt: <https://stellar.expert/explorer/testnet/tx/a2eeeb99a0d47e3304aa9219984df66f4a34718cfec8b29db5e0f78f7bf554a3>
+- TUSDC receipt: <https://stellar.expert/explorer/testnet/tx/9ad81edc8800bb48c243239797d6363fbec644e78e2b08cbcefe81cbb397007e>
+- TUSDC issuance: <https://stellar.expert/explorer/testnet/tx/2ca623cc8901f487c381b00da69d8a48221187ee3300ffab4c24575418a3c777>
 - merchant (payee): `GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P`
 - payer: `GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET`
+- TUSDC issuer: `GCKOMCBS7K6XXUWJVQSBL57D3X3755KSIYQN4XEW6UYAVODCOUQJEI6H`
 
 ## Tests
 
-`npm test` runs 19 cases with `node --test` and **no network**: the Horizon client is
-injected. Every way a caller can lie about a payment has its own case — failed transaction,
-memo mismatch, payee swap, wrong asset, underpayment by one stroop, one ledger of depth,
-stale transaction, transaction timestamped in the future, unreadable timestamp, unknown
-transaction vs Horizon outage (told apart), malformed hash (never reaches Horizon), quote
-reuse, quote bound to another resource, header without a memo.
+`npm test` runs 35 cases with `node --test` and **no network**; the Horizon client and the
+price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
+memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
+one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
+unreadable timestamp, unknown transaction vs Horizon outage, malformed hash, quote reuse,
+quote bound to another resource, header without a memo — plus the menu: a quote offering two
+assets, an asset named that the quote does not offer, a buyer that names none, USD→asset
+rounding (never undercharges), the receipt log surviving a reload, HTML escaping in the
+dashboard, and the rate desk (live rate wins, a failed feed keeps the labelled fallback, the
+cache only refreshes when stale).
+
+## Layout
+
+```
+src/stellar-pay.js     amounts, asset matching, the Horizon verifier
+src/assets.js          issuer-pinned asset registry, USD desk, stroop arithmetic
+src/rates.js           XLM/USD from a public feed with a labelled static fallback
+src/meter.js           HTTP 402 server, quote menu, receipt store, /stats, dashboard
+src/receipts.js        append-only JSONL receipt log + aggregates
+src/dashboard.js       the HTML page (no framework, no build step)
+src/demo.js            end-to-end testnet demo
+scripts/make-accounts.js     create/persist the demo's testnet accounts
+scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
+scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
+scripts/audit.js       re-read every receipt from Horizon
+test/                  35 offline tests
+```
 
 ## Status — what is and is not finished
 
-Finished and exercised on testnet: the 402 handshake, quote nonces, the on-chain verifier,
-one-payment-one-call receipts, the retry-until-final behaviour, and the negative cases above.
+Finished and exercised on testnet: the 402 handshake, the quote menu in two assets, quote
+nonces, the on-chain verifier with issuer pinning, one-payment-one-call receipts, the
+retry-until-final behaviour, the receipt log, `/stats`, the HTML dashboard, `npm run audit`,
+and the negative cases above.
 
 Not finished, and not claimed:
 
 - the quote and receipt stores are **in-process memory**; a restart forgets spent hashes.
   A single instance is correct; multi-instance needs a shared store (Redis/Postgres).
 - the served market data is **illustrative** (deterministic per symbol), not a real feed.
-- only `payment` operations in XLM (native) or one classic asset are supported; Soroban
-  token transfers and contract calls are not verified yet.
+- the second asset is a **test token the demo issues itself** (TUSDC). Circle's USDC/EURC are
+  in the registry and settle through the same code path when `USDC_ISSUER`/`EURC_ISSUER` are
+  set, but the demo does not hold real testnet USDC (there is no faucet for it).
+- only classic `payment` operations are verified; Soroban token transfers and contract calls
+  are not.
 - there is no facilitator endpoint yet: the buyer talks to the meter directly.
+- XLM's USD rate comes from Coinbase's public spot endpoint (a centralised feed), not from
+  an on-chain oracle; Reflector/SEP-40 is the intended replacement.
+- prices other than XLM (USDC, EURC, TUSDC) are treated as dollars at par, which is right for
+  a stablecoin to within the peg and wrong for EURC on a big move.
 
 ## Roadmap
 
-1. A Soroban contract that meters calls and splits revenue (usage accounting on-chain, so a
-   provider can prove how many calls were served).
-2. `POST /facilitator/verify` and `/settle`, so any x402 client library can use this server
+1. `POST /facilitator/verify` and `/settle`, so any x402 client library can use this server
    without knowing Stellar.
-3. Swap the in-memory stores for Redis with the same interface.
-4. Price in USDC via a Reflector (SEP-40) oracle quote instead of XLM only.
+2. Quote from a Reflector (SEP-40) on-chain oracle instead of the Coinbase spot feed.
+3. A Soroban contract that meters calls and splits revenue, so usage accounting is on-chain.
+4. Swap the in-memory stores for Redis with the same interface.
 5. A real data feed behind the meter.
-
-## Layout
-
-```
-src/stellar-pay.js   amount/asset arithmetic and the Horizon verifier
-src/meter.js         HTTP 402 server, quote store, receipt store, payment check
-src/demo.js          end-to-end testnet demo (the output above)
-scripts/make-accounts.js  create/persist the demo's testnet accounts
-test/meter.test.js   19 offline tests
-```
 
 MIT licensed.

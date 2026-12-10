@@ -4,15 +4,23 @@
 // stronger than "send me a hash": the payment carries the nonce of the quote it
 // pays, so a payment for /v1/market/BTC cannot be presented for /v1/deep/BTC,
 // and a quote cannot be paid twice.
+//
+// A quote is also a *menu*: the same USD list price offered in every asset the
+// merchant accepts (XLM, USDC, EURC, a test token). The buyer pays in the one
+// it holds and names that asset back; the verifier pins code and issuer, so it
+// cannot substitute another token.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { createStellarVerifier, toStroops, fromStroops, NETWORK_PASSPHRASE } from './stellar-pay.js';
+import { assetKey, assetLabel, quoteOptions } from './assets.js';
+import { summarize } from './receipts.js';
+import { renderDashboard } from './dashboard.js';
 
 const QUOTE_TTL_MS = Number(process.env.QUOTE_TTL_MS || 5 * 60 * 1000);
 const RECEIPT_TTL_MS = Number(process.env.RECEIPT_TTL_MS || 24 * 60 * 60 * 1000);
 
 export function createQuoteStore({ ttlMs = QUOTE_TTL_MS, max = 10000, now = () => Date.now() } = {}) {
-  const quotes = new Map(); // memo -> { resource, priceStroops, asset, expiresAt, used }
+  const quotes = new Map(); // memo -> { resource, options: [{asset, amount, priceStroops, usd}], expiresAt, used }
   const sweep = () => {
     const t = now();
     for (const [k, q] of quotes) if (q.expiresAt < t) quotes.delete(k);
@@ -20,10 +28,15 @@ export function createQuoteStore({ ttlMs = QUOTE_TTL_MS, max = 10000, now = () =
   };
   return {
     quotes,
-    issue({ resource, priceStroops, asset }) {
+    // Accepts the menu form ({ options: [{asset, amount, usd}] }) and the older
+    // single-asset form ({ asset, priceStroops }) so existing callers keep working.
+    issue({ resource, options, asset, priceStroops, usd = null }) {
       sweep();
       const memo = crypto.randomBytes(8).toString('hex'); // Stellar text memo limit is 28 bytes
-      quotes.set(memo, { resource, priceStroops, asset, expiresAt: now() + ttlMs, used: false });
+      const priced = options
+        ? options.map((o) => ({ ...o, priceStroops: o.priceStroops ?? toStroops(o.amount) }))
+        : [{ asset, priceStroops, amount: fromStroops(priceStroops), usd }];
+      quotes.set(memo, { resource, options: priced, expiresAt: now() + ttlMs, used: false });
       return memo;
     },
     // peek() answers "may this memo still pay this quote?" without spending it:
@@ -78,23 +91,21 @@ export function createReceiptStore({ ttlMs = RECEIPT_TTL_MS, max = 10000, now = 
   };
 }
 
-function challenge({ resource, price, asset, payTo, memo }) {
+function challenge({ resource, options, payTo, memo, description = 'Orbit Meter market snapshot (per call)' }) {
   return {
     x402Version: 1,
-    accepts: [
-      {
-        scheme: 'stellar',
-        network: NETWORK_PASSPHRASE,
-        maxAmountRequired: price,
-        resource,
-        description: 'MeterGate market snapshot (per call)',
-        mimeType: 'application/json',
-        payTo,
-        maxTimeoutSeconds: Math.floor(QUOTE_TTL_MS / 1000),
-        asset: asset.type === 'native' ? 'native' : `${asset.code}:${asset.issuer}`,
-        extra: { memo, memoType: 'text', ledgerFinality: '2 ledgers' },
-      },
-    ],
+    accepts: options.map(({ asset, amount, usd }) => ({
+      scheme: 'stellar',
+      network: NETWORK_PASSPHRASE,
+      maxAmountRequired: amount,
+      resource,
+      description,
+      mimeType: 'application/json',
+      payTo,
+      maxTimeoutSeconds: Math.floor(QUOTE_TTL_MS / 1000),
+      asset: asset.type === 'native' ? 'native' : `${asset.code}:${asset.issuer}`,
+      extra: { memo, memoType: 'text', ledgerFinality: '2 ledgers', usd: usd ?? undefined },
+    })),
   };
 }
 
@@ -111,7 +122,23 @@ function snapshot(symbol) {
   };
 }
 
-export async function verifyPayment(header, { resource, quotes, receipts, verifier, payee, asset }) {
+// Which entry of the menu did the buyer say it paid? A buyer may name the asset
+// ("USDC" or "USDC:G…"), and naming one the quote does not offer is refused
+// before Horizon is asked anything. Naming none is only allowed when the quote
+// has a single option, which is what a first-generation x402 client sends.
+export function pickOption(options, named) {
+  if (!named) {
+    // Name nothing: one option is unambiguous, several are resolved from the
+    // chain record (see verifyPayment), which is stronger than trusting the claim.
+    return { ok: true, option: options.length === 1 ? options[0] : null };
+  }
+  const wanted = String(named);
+  const found = options.find((o) => assetLabel(o.asset) === wanted || assetKey(o.asset) === wanted);
+  if (!found) return { ok: false, reason: `asset_not_quoted:${wanted}` };
+  return { ok: true, option: found };
+}
+
+export async function verifyPayment(header, { resource, quotes, receipts, verifier, payee }) {
   if (!header) return { ok: false, reason: 'payment_required' };
   let payload;
   try {
@@ -119,7 +146,7 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
   } catch {
     return { ok: false, reason: 'malformed_payment' };
   }
-  const { txHash, memo } = payload || {};
+  const { txHash, memo, asset: namedAsset } = payload || {};
   if (!txHash || typeof txHash !== 'string' || txHash.length > 128) return { ok: false, reason: 'missing_tx_hash' };
   if (!memo || typeof memo !== 'string' || memo.length > 28) return { ok: false, reason: 'missing_memo' };
 
@@ -131,24 +158,46 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
   const { quote } = claim;
   if (quote.resource !== resource) return { ok: false, reason: 'memo_bound_to_other_resource' };
 
+  const picked = pickOption(quote.options, namedAsset);
+  if (!picked.ok) return { ok: false, reason: picked.reason };
+
   const reserved = receipts.reserve(txHash, resource);
   if (!reserved.ok) return { ok: false, reason: reserved.reason };
 
-  const verdict = await verifier.verify({
-    txHash,
-    payee,
-    asset: quote.asset,
-    priceStroops: quote.priceStroops,
-    memo,
-  });
+  // A buyer that names its asset is checked against that one entry. A buyer that
+  // names none is checked against the whole menu: the payment operation on chain
+  // says which asset it actually used, so the answer comes from the chain rather
+  // than from the client's claim.
+  const verdict = await verifier.verify(
+    picked.option
+      ? {
+          txHash,
+          payee,
+          asset: picked.option.asset,
+          priceStroops: picked.option.priceStroops,
+          memo,
+        }
+      : {
+          txHash,
+          payee,
+          assets: quote.options.map((o) => o.asset),
+          priceStroopsByKey: Object.fromEntries(
+            quote.options.map((o) => [assetKey(o.asset), o.priceStroops.toString()]),
+          ),
+          memo,
+        },
+  );
   if (!verdict.ok) {
     receipts.release(txHash);
     return { ok: false, reason: verdict.reason };
   }
+  const option = picked.option || quote.options.find((o) => assetKey(o.asset) === assetKey(verdict.receipt.asset));
   receipts.commit(txHash);
   quotes.consume(memo);
   return {
     ok: true,
+    quote,
+    option,
     receipt: {
       scheme: 'stellar',
       txHash,
@@ -158,10 +207,21 @@ export async function verifyPayment(header, { resource, quotes, receipts, verifi
       confirmations: verdict.receipt.confirmations,
       from: verdict.receipt.from,
       resource,
+      assetLabel: assetLabel(option.asset),
+      usd: option.usd,
     },
   };
 }
 
+/**
+ * createServer({
+ *   verifier, payee,
+ *   offers: [{ asset, rate }],   // multi-asset mode: USD per unit of each asset
+ *   usdPrice, usdPremiumPrice,
+ *   receiptLog,
+ *   // legacy single-asset mode: asset, price, premiumPrice
+ * })
+ */
 export function createServer({
   verifier,
   quotes = createQuoteStore(),
@@ -170,11 +230,37 @@ export function createServer({
   asset = { type: 'native' },
   price = '1.00',
   premiumPrice = '2.00',
+  offers = null,
+  rateDesk = null,
+  usdPrice = 0.1,
+  usdPremiumPrice = 0.25,
+  receiptLog = null,
+  network = NETWORK_PASSPHRASE,
+  explorerBase = 'https://stellar.expert/explorer/testnet/tx',
   log = (line) => console.log(line),
+  now = () => Date.now(),
 } = {}) {
   if (!payee) throw new Error('payee is required');
   if (!verifier) throw new Error('verifier is required');
-  const priceFor = (tier) => (tier === 'deep' ? premiumPrice : price);
+  const multi = Array.isArray(offers) && offers.length > 0;
+
+  const optionsFor = (tier) => {
+    if (!multi) {
+      return [{ asset, amount: tier === 'deep' ? premiumPrice : price, usd: null }];
+    }
+    const usd = tier === 'deep' ? usdPremiumPrice : usdPrice;
+    // A rate desk (live feed) wins over the static offer rate when it has one for
+    // that asset; the static rate stays as the floor so a feed outage never
+    // turns into "no quote".
+    const rates = Object.fromEntries(
+      offers.map((o) => {
+        const label = assetLabel(o.asset);
+        const live = rateDesk ? rateDesk.rateFor(label) : null;
+        return [label, live && Number.isFinite(live.rate) && live.rate > 0 ? live.rate : o.rate];
+      }),
+    );
+    return quoteOptions({ usd, assets: offers.map((o) => o.asset), rates });
+  };
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -183,44 +269,90 @@ export function createServer({
       res.writeHead(code, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...extra });
       res.end(body);
     };
+    const sendHtml = (code, html) => {
+      res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'content-length': Buffer.byteLength(html) });
+      res.end(html);
+    };
 
-    if (url.pathname === '/health') return send(200, { ok: true, network: NETWORK_PASSPHRASE, payee, price });
+    if (url.pathname === '/health') {
+      return send(200, {
+        ok: true,
+        network,
+        payee,
+        accepts: optionsFor('market').map((o) => ({ asset: assetLabel(o.asset), amount: o.amount })),
+        rates: rateDesk ? rateDesk.rates() : undefined,
+      });
+    }
+
+    if (url.pathname === '/stats') {
+      const entries = receiptLog ? receiptLog.entries : [];
+      return send(200, { payee, network, generatedAt: new Date(now()).toISOString(), ...summarize(entries) });
+    }
+
+    if (url.pathname === '/' || url.pathname === '/dashboard') {
+      const entries = receiptLog ? receiptLog.entries : [];
+      return sendHtml(
+        200,
+        renderDashboard({
+          stats: summarize(entries),
+          entries,
+          merchant: payee,
+          network: network === NETWORK_PASSPHRASE ? 'Stellar testnet' : 'Stellar',
+          explorerBase,
+          generatedAt: new Date(now()).toISOString(),
+        }),
+      );
+    }
 
     const m = url.pathname.match(/^\/v1\/(market|deep)\/([A-Za-z0-9-]{1,16})$/);
     if (!m) return send(404, { error: 'not_found' });
 
     const resource = url.pathname;
     const tier = m[1];
-    const priceString = priceFor(tier);
-    const priceStroops = toStroops(priceString);
+    const options = optionsFor(tier);
 
-    const verdict = await verifyPayment(req.headers['x-payment'], {
-      resource, quotes, receipts, verifier, payee, asset,
-    });
+    const verdict = await verifyPayment(req.headers['x-payment'], { resource, quotes, receipts, verifier, payee });
 
     if (!verdict.ok) {
       if (verdict.reason !== 'payment_required') log(`[meter] reject: ${verdict.reason}`);
-      const memo = quotes.issue({ resource, priceStroops, asset });
+      const memo = quotes.issue({ resource, options });
       return send(
         402,
         {
-          ...challenge({ resource, price: priceString, asset, payTo: payee, memo }),
+          ...challenge({ resource, options, payTo: payee, memo }),
           error: verdict.reason === 'payment_required' ? undefined : verdict.reason,
         },
-        { 'www-authenticate': 'Payment realm="metergate-stellar", scheme="stellar"' },
+        { 'www-authenticate': 'Payment realm="orbit-meter", scheme="stellar"' },
       );
+    }
+
+    const receipt = verdict.receipt;
+    if (receiptLog) {
+      receiptLog.append({
+        payee,
+        resource,
+        txHash: receipt.txHash,
+        memo: receipt.memo,
+        asset: verdict.option.asset,
+        assetLabel: receipt.assetLabel,
+        amount: receipt.amount,
+        usd: receipt.usd,
+        payer: receipt.from,
+        ledger: receipt.ledger,
+      });
     }
 
     return send(200, {
       ...snapshot(m[2].toUpperCase()),
       paid: {
-        scheme: verdict.receipt.scheme,
-        txHash: verdict.receipt.txHash,
-        memo: verdict.receipt.memo,
-        amount: verdict.receipt.amount,
-        ledger: verdict.receipt.ledger,
-        confirmations: verdict.receipt.confirmations,
-        from: verdict.receipt.from,
+        scheme: receipt.scheme,
+        txHash: receipt.txHash,
+        memo: receipt.memo,
+        amount: receipt.amount,
+        asset: receipt.assetLabel,
+        ledger: receipt.ledger,
+        confirmations: receipt.confirmations,
+        from: receipt.from,
       },
     });
   });
