@@ -134,25 +134,34 @@ export function createSorobanQuoteBook({
   }
 
   // Reads are simulated, never submitted: a check costs nothing and changes nothing.
-  async function read(method, ...args) {
-    try {
-      const acct = await account();
-      const tx = new TransactionBuilder(acct, { fee, networkPassphrase })
-        .addOperation(contract.call(method, ...args))
-        .setTimeout(30)
-        .build();
-      const sim = await server.simulateTransaction(tx);
-      const retval = sim && sim.result && sim.result.retval;
-      if (!retval) return { ok: false, reason: 'chain_unavailable', detail: (sim && sim.error) || 'no result' };
-      return { ok: true, value: scValToNative(retval) };
-    } catch (err) {
-      return { ok: false, reason: 'chain_unavailable', detail: err.message };
+  // A public RPC will occasionally rate-limit or hand back a stale account, and a
+  // buyer should not lose a paid call to that: one refresh-and-retry, then report.
+  async function read(method, args = []) {
+    let last = { ok: false, reason: 'chain_unavailable' };
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        const acct = await account();
+        const tx = new TransactionBuilder(acct, { fee, networkPassphrase })
+          .addOperation(contract.call(method, ...args))
+          .setTimeout(30)
+          .build();
+        const sim = await server.simulateTransaction(tx);
+        const retval = sim && sim.result && sim.result.retval;
+        if (retval) return { ok: true, value: scValToNative(retval) };
+        last = { ok: false, reason: 'chain_unavailable', detail: (sim && sim.error) || 'no result' };
+      } catch (err) {
+        last = { ok: false, reason: 'chain_unavailable', detail: err.message };
+      }
+      source = null; // the account or the connection is what failed: look again
+      if (attempt === 1) await new Promise((r) => setTimeout(r, 400));
     }
+    return last;
   }
 
   // Writes are real transactions, signed by the merchant (the book's only writer).
   async function write(method, args) {
     try {
+      source = null; // a write must not build on a sequence number a read already used
       const acct = await account();
       const built = new TransactionBuilder(acct, { fee, networkPassphrase })
         .addOperation(contract.call(method, ...args))

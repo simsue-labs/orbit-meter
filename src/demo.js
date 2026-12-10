@@ -6,7 +6,7 @@
 //
 // Nothing here is mocked — the only thing that is not "production" is the
 // network, which is the testnet on purpose (no funds, free accounts).
-import { Keypair, Horizon, TransactionBuilder, Networks, Operation, Asset, BASE_FEE, Memo } from '@stellar/stellar-sdk';
+import { Keypair, Horizon, TransactionBuilder, Networks, Operation, Asset, BASE_FEE, Memo, rpc } from '@stellar/stellar-sdk';
 import fs from 'node:fs';
 import { createServer, createReceiptStore } from './meter.js';
 import { createStellarVerifier } from './stellar-pay.js';
@@ -16,6 +16,7 @@ import { createRateDesk } from './rates.js';
 import { createMarketFeed } from './market.js';
 import { readPrice } from './reflector.js';
 import { createReceiptBook } from './receipt-book.js';
+import { createSorobanQuoteBook } from './quote-registry.js';
 
 const H = new Horizon.Server(process.env.HORIZON_URL || 'https://horizon-testnet.stellar.org');
 const PORT = Number(process.env.PORT || 8791);
@@ -123,6 +124,29 @@ async function main() {
       console.log(`onchain  (skipped: ${err.message})`);
     }
   }
+  // Optional: commit each quoted price on chain *before* the 402 goes out, and book
+  // the receipt through `settle_quote` (which the contract only honours when the
+  // payment matches the committed price exactly). This is the v3 path; it replaces
+  // the plain `record`, so the receipt is not written twice.
+  let quoteBook = null;
+  if (process.env.ONCHAIN_QUOTES === '1') {
+    try {
+      const contractId =
+        process.env.QUOTE_CONTRACT ||
+        process.env.RECEIPT_CONTRACT ||
+        fs.readFileSync('.keys/receipt_contract_v3.id', 'utf8').trim();
+      quoteBook = createSorobanQuoteBook({
+        server: new rpc.Server(process.env.SOROBAN_RPC || 'https://soroban-testnet.stellar.org'),
+        contractId,
+        signer: merchant,
+        networkPassphrase: Networks.TESTNET,
+        log: (l) => console.log(l),
+      });
+      console.log(`quoted   on-chain price book ${contractId}`);
+    } catch (err) {
+      console.log(`quoted   (skipped: ${err.message})`);
+    }
+  }
   const verifier = createStellarVerifier({ minConfirmations: 2 });
   const server = createServer({
     verifier,
@@ -133,6 +157,7 @@ async function main() {
     usdPremiumPrice: USD_PREMIUM,
     rateDesk,
     receiptBook,
+    quoteBook,
     receiptLog,
     market: createMarketFeed(),
   });
