@@ -149,6 +149,10 @@ Environment: `HORIZON_URL` (default `https://horizon-testnet.stellar.org`), `POR
 
 ## Evidence from a real run (testnet, 2026-12-11 00:36 KST)
 
+> The `DATA` line below is from the run before the market feed was wired in (it says
+> `spot … XLM`); the same command now prints the live quote instead — see
+> "The numbers we sell are real" at the end of this file.
+
 ```
 rate     XLM $0.117902 (feed)
 402      2 option(s): 0.8482268 XLM | 0.1000000 TUSDC  memo "…"
