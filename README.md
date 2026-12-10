@@ -14,6 +14,12 @@ Built for **Stellar Hacks: Full Orbit** (2026). The Stellar rail of [MeterGate](
 **Live network tracker** — every merchant's receipts, indexed from chain events only:
 <https://simsue-labs.github.io/orbit-meter/network.html>
 
+**Demo (2:00, captioned)** — the paid call, the refusals, the dashboard, the tracker and the
+one-file shop, in one file: [`demo/orbit-meter-demo-w4.mp4`](demo/orbit-meter-demo-w4.mp4).
+Every screenshot in it is the public page; every number is from the testnet run below. The
+video is rebuilt from stills and a script by `demo/build_video.py` (no screen recording), so
+it can be regenerated after any change.
+
 ## Who it is for
 
 - **An API seller** (market data, model inference, an indexer, an RPC proxy) that wants to bill
@@ -168,6 +174,26 @@ STATS    2 paid calls, $0.3500, 1 payer(s)
          XLM    1 call(s)  0.8482268  $0.1000
          TUSDC  1 call(s)  0.2500000  $0.2500
 ```
+
+The same command on 2026-12-11 02:53 KST, with the live feed wired in (this is the run the demo
+video shows):
+
+```
+402      2 option(s): 0.8401153 XLM | 0.1000000 TUSDC  memo "72c7604228f528b0"
+PAY      sent 0.8401153 XLM with memo "72c7604228f528b0" -> ffe99c3689c7b26c…
+WAIT     one ledger to close (finality)…
+DATA     http 200 | BTC $47550.56 USD (coinbase-spot) | paid 0.8401153 XLM @ ledger 6180316 (2 conf)
+REPLAY   same hash again -> http 402 "receipt_already_spent"
+DATA-2   http 200 | paid 0.2500000 TUSDC @ ledger 6180318
+MEMO     payment memo "not-the-nonce" vs quote -> http 402 "memo_mismatch:not-the-nonce"
+UNDERPAY asked 0.8401153 XLM, sent 0.8401152 -> http 402 "underpaid:0.8401152"
+
+STATS    15 paid calls, $2.5500, 1 payer(s)
+```
+
+XLM payment: <https://stellar.expert/explorer/testnet/tx/ffe99c3689c7b26cd415c95dc0e200fa062b1af725cf739dfbc479cd38496b60>
+(ledger 6180316) · TUSDC payment: <https://stellar.expert/explorer/testnet/tx/9da4fd5cb3d5eac6123713f97ad37d24e5211c837446b083fc2e80c48a51f016>
+(ledger 6180318).
 
 A spent hash is remembered across a restart (`spent.jsonl`), so the same payment cannot buy a
 second call after a crash:
