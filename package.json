@@ -1,0 +1,28 @@
+{
+  "name": "metergate-stellar",
+  "version": "1.0.0",
+  "description": "Pay-per-call market data on Stellar: HTTP 402, a quote memo, and a payment verified against Horizon before the data is served.",
+  "main": "src/meter.js",
+  "type": "module",
+  "scripts": {
+    "demo": "node src/demo.js",
+    "accounts": "node scripts/make-accounts.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "stellar",
+    "x402",
+    "http-402",
+    "payments",
+    "agents",
+    "soroban"
+  ],
+  "author": "SIMSUE Labs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
