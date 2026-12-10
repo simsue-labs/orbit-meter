@@ -11,7 +11,8 @@
     "audit": "node scripts/audit.js",
     "test": "node --test test/*.test.js",
     "serve": "node scripts/serve.js",
-    "dashboard": "node scripts/export-dashboard.js"
+    "dashboard": "node scripts/export-dashboard.js",
+    "agent": "node src/agent-demo.js"
   },
   "keywords": [
     "stellar",

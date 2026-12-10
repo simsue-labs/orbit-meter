@@ -384,3 +384,80 @@ test('the Reflector asset argument is the contract-type enum Stellar expects', (
   assert.match(REFLECTOR.testnet.cex, /^C[A-Z2-7]{55}$/);
   assert.equal(REFLECTOR.mainnet.cex, 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN');
 });
+
+// ---- the buyer agent -------------------------------------------------------
+import { chooseAccept, buy } from '../src/agent.js';
+
+const acceptsFixture = [
+  { scheme: 'stellar', asset: 'native', maxAmountRequired: '0.8453683', payTo: PAYEE, extra: { memo: 'aaaaaaaaaaaaaaaa' } },
+  { scheme: 'stellar', asset: `TUSDC:GISSUER_T`, maxAmountRequired: '0.1000000', payTo: PAYEE, extra: { memo: 'aaaaaaaaaaaaaaaa' } },
+];
+
+test('the agent picks the cheapest asset by USD, not by unit count', () => {
+  // 0.8453683 XLM at $0.118 = $0.09975, a hair under 0.10 TUSDC.
+  const cheapXlm = chooseAccept(acceptsFixture, { rates: { XLM: 0.118, TUSDC: 1 }, maxUsd: 1 });
+  assert.equal(cheapXlm.asset.type, 'native');
+  assert.ok(Math.abs(cheapXlm.usd - 0.0998) < 0.001);
+  // When XLM is worth more, the same quote flips to the token.
+  const cheapToken = chooseAccept(acceptsFixture, { rates: { XLM: 0.2, TUSDC: 1 }, maxUsd: 1 });
+  assert.equal(cheapToken.asset.code, 'TUSDC');
+});
+
+test('the agent refuses when the only assets are above its ceiling or not held', () => {
+  const rates = { XLM: 0.118, TUSDC: 1 };
+  assert.equal(chooseAccept(acceptsFixture, { rates, maxUsd: 0.05 }), null);
+  assert.equal(chooseAccept(acceptsFixture, { rates, maxUsd: 1, held: new Set(['native']) }).asset.type, 'native');
+  assert.equal(chooseAccept([], { rates }), null);
+});
+
+test('buy reads the challenge, pays once and reads the data; a rejection surfaces as a reason', async () => {
+  const calls = [];
+  let state = 'challenge';
+  const fetchImpl = async (url, opts = {}) => {
+    calls.push({ url, opts });
+    if (!opts.headers) {
+      return { status: 402, json: async () => ({ accepts: acceptsFixture }) };
+    }
+    state = 'open';
+    return { status: 200, json: async () => ({ symbol: 'BTC', paid: { txHash: 'abc' } }) };
+  };
+  let paid = 0;
+  const pay = async () => {
+    paid += 1;
+    return TX;
+  };
+  const res = await buy('http://x/v1/market/BTC', {
+    keypair: { publicKey: () => PAYER },
+    rates: { XLM: 0.118, TUSDC: 1 },
+    maxUsd: 1,
+    fetchImpl,
+    pay,
+  });
+  assert.equal(res.ok, true);
+  assert.equal(paid, 1);
+  assert.equal(state, 'open');
+  assert.equal(res.receipt.asset, 'XLM'); // cheapest of the two
+  assert.equal(calls.length, 2);
+
+  const refused = await buy('http://x/v1/market/BTC', {
+    keypair: { publicKey: () => PAYER },
+    rates: { XLM: 0.118, TUSDC: 1 },
+    maxUsd: 0.01,
+    fetchImpl,
+    pay,
+  });
+  assert.equal(refused.reason, 'no_acceptable_asset');
+  assert.equal(paid, 1); // nothing was sent for a price it refused
+});
+
+test('a dry run quotes without paying', async () => {
+  const fetchImpl = async () => ({ status: 402, json: async () => ({ accepts: acceptsFixture }) });
+  const res = await buy('http://x/v1/market/BTC', {
+    rates: { XLM: 0.118, TUSDC: 1 },
+    maxUsd: 1,
+    fetchImpl,
+    pay: async () => assert.fail('must not pay in a dry run'),
+  });
+  assert.equal(res.dryRun, true);
+  assert.equal(res.wouldPay.asset, 'XLM');
+});

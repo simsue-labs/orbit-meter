@@ -29,7 +29,11 @@ Three things follow, and they are the point of this repo:
    fee) with Coinbase spot as the second source and a static rate as the floor. `/health` says
    which source a quote came from (`oracle` / `feed` / `fallback`) and how old it is, so nobody
    has to guess whether a price was live.
-3. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
+3. **An agent can do the buying.** `src/agent.js` is a client with a budget: it reads the 402,
+   drops any asset it does not hold or any price above its per-call ceiling, picks the cheapest
+   of the rest by USD, pays, retries until the ledger closes, and reads the data. `npm run agent`
+   runs it against the meter end to end.
+4. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
    and the dashboard are computed from it, and `npm run audit` re-reads every line from
    Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
 
@@ -79,11 +83,12 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 40 tests, no network
+npm test              # 44 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
 npm run serve         # keep the meter up on :8791 and browse the dashboard
+npm run agent         # an agent with a $0.15/call budget buys one call, then refuses a dearer one
 npm run dashboard     # write docs/index.html (a static snapshot of the receipt log)
 npm run audit         # re-read every receipt in receipts.jsonl from Horizon
 ```
@@ -100,6 +105,15 @@ npm run audit         # re-read every receipt in receipts.jsonl from Horizon
 
 While it runs, open <http://127.0.0.1:8791/> for the HTML dashboard and
 <http://127.0.0.1:8791/stats> for the JSON.
+
+`npm run agent` (its own meter on :8792) prints what a buyer does with a budget:
+
+```
+agent    GDDQ5H6W…  budget $0.15/call  holding XLM, TUSDC
+BUY      /v1/market/BTC -> 200, paid 0.1 TUSDC
+REFUSE   /v1/deep/BTC  -> no_acceptable_asset (price above the per-call ceiling)
+QUOTE    /v1/market/ETH -> would pay 0.1 TUSDC (~$0.1000)
+```
 
 Environment: `HORIZON_URL` (default `https://horizon-testnet.stellar.org`), `PORT`,
 `USD_PRICE`, `USD_PREMIUM`, `XLM_USD` (USD per XLM used for the quote), `DEMO_ISSUER`,
@@ -146,7 +160,7 @@ On-chain references:
 
 ## Tests
 
-`npm test` runs 40 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 44 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -180,13 +194,15 @@ src/reflector.js       reads XLM/USD from Reflector's SEP-40 contract by simulat
 src/meter.js           HTTP 402 server, quote menu, receipt store, /stats, dashboard
 src/receipts.js        append-only JSONL receipt log + aggregates
 src/dashboard.js       the HTML page (no framework, no build step)
+src/agent.js           the buyer: budget, asset choice, pay, retry
+src/agent-demo.js      an agent buying from the meter on testnet
 src/demo.js            end-to-end testnet demo
 AGENTS.md              how to run it and where the seams are (for the next developer)
 scripts/make-accounts.js     create/persist the demo's testnet accounts
 scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
-test/                  40 offline tests
+test/                  44 offline tests
 ```
 
 ## Status — what is and is not finished
