@@ -28,11 +28,11 @@
     <span class="mono">receipts.jsonl</span>, and <span class="mono">npm run audit</span> re-checked every row
     against Horizon. Run <span class="mono">npm run demo</span> to make your own.
   </p>
-  <p class="sub">Pay-per-call data, settled on Stellar · merchant <span class="mono">GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</span> · Stellar testnet · generated 2026-12-10T17:47:06.471Z</p>
+  <p class="sub">Pay-per-call data, settled on Stellar · merchant <span class="mono">GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</span> · Stellar testnet · generated 2026-12-10T18:03:02.913Z</p>
 
   <div class="cards">
-    <div class="card"><div class="k">Paid calls</div><div class="v">13</div></div>
-    <div class="card"><div class="k">Revenue (USD)</div><div class="v">$2.20</div></div>
+    <div class="card"><div class="k">Paid calls</div><div class="v">15</div></div>
+    <div class="card"><div class="k">Revenue (USD)</div><div class="v">$2.55</div></div>
     <div class="card"><div class="k">Unique payers</div><div class="v">1</div></div>
     <div class="card"><div class="k">Assets accepted</div><div class="v">2</div></div>
   </div>
@@ -40,19 +40,33 @@
   <h2>Calls per hour (last 12)</h2>
   <p class="sub">Busiest hour in this window: 9 calls.</p>
   <svg viewBox="0 0 320 48" width="100%" height="48" role="img" aria-label="calls per hour">
-    <polyline fill="none" stroke="#7cc2ff" stroke-width="2" points="0.0,46.0 29.1,46.0 58.2,46.0 87.3,46.0 116.4,46.0 145.5,46.0 174.5,46.0 203.6,46.0 232.7,46.0 261.8,46.0 290.9,2.0 320.0,26.4" />
+    <polyline fill="none" stroke="#7cc2ff" stroke-width="2" points="0.0,46.0 29.1,46.0 58.2,46.0 87.3,46.0 116.4,46.0 145.5,46.0 174.5,46.0 203.6,46.0 232.7,46.0 261.8,2.0 290.9,16.7 320.0,46.0" />
   </svg>
 
   <h2>By asset</h2>
-  <table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr><tr><td>XLM</td><td>6</td>
-        <td>5.0524209</td><td>$0.6000</td></tr><tr><td>TUSDC</td><td>7</td>
-        <td>1.6000000</td><td>$1.6000</td></tr></table>
+  <table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr><tr><td>XLM</td><td>7</td>
+        <td>5.8925362</td><td>$0.7000</td></tr><tr><td>TUSDC</td><td>8</td>
+        <td>1.8500000</td><td>$1.8500</td></tr></table>
 
   <h2>By resource</h2>
-  <table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr><tr><td class="mono">/v1/market/BTC</td><td>7</td><td>$0.7000</td></tr><tr><td class="mono">/v1/deep/BTC</td><td>6</td><td>$1.5000</td></tr></table>
+  <table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr><tr><td class="mono">/v1/market/BTC</td><td>8</td><td>$0.8000</td></tr><tr><td class="mono">/v1/deep/BTC</td><td>7</td><td>$1.7500</td></tr></table>
 
   <h2>Latest receipts</h2>
   <table><tr><th>Time (UTC)</th><th>Resource</th><th>Paid</th><th>Transaction</th><th>Payer</th><th>Ledger</th></tr><tr>
+        <td class="mono">2026-12-10 17:54:08</td>
+        <td>/v1/deep/BTC</td>
+        <td>0.2500000 TUSDC</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/9da4fd5cb3d5eac6123713f97ad37d24e5211c837446b083fc2e80c48a51f016" rel="noreferrer">9da4fd5c…f016</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180318</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 17:53:58</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8401153 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/ffe99c3689c7b26cd415c95dc0e200fa062b1af725cf739dfbc479cd38496b60" rel="noreferrer">ffe99c36…6b60</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180316</td>
+      </tr><tr>
         <td class="mono">2026-12-10 17:46:48</td>
         <td>/v1/deep/BTC</td>
         <td>0.2500000 TUSDC</td>
@@ -147,5 +161,5 @@
 
   <footer>Every row is a Stellar payment. Re-check them independently with <span class="mono">npm run audit</span>
   · the whole network (every merchant's receipts, from chain events) is at <a href="network.html">network.html</a>
-  (it re-reads each transaction from Horizon). Log: <span class="mono">2026-12-10T16:01:58.598Z</span> → <span class="mono">2026-12-10T17:46:48.688Z</span>.</footer>
+  (it re-reads each transaction from Horizon). Log: <span class="mono">2026-12-10T16:01:58.598Z</span> → <span class="mono">2026-12-10T17:54:08.639Z</span>.</footer>
 </main></body></html>

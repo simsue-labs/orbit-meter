@@ -14,8 +14,10 @@ Built for **Stellar Hacks: Full Orbit** (2026). The Stellar rail of [MeterGate](
 **Live network tracker** — every merchant's receipts, indexed from chain events only:
 <https://simsue-labs.github.io/orbit-meter/network.html>
 
-**Demo (2:00, captioned)** — the paid call, the refusals, the dashboard, the tracker and the
-one-file shop, in one file: [`demo/orbit-meter-demo-w4.mp4`](demo/orbit-meter-demo-w4.mp4).
+**Demo (2:28, captioned, English voiceover)** — who pays, the paid call, the three refusals,
+finality, the dashboard, the tracker, one payment on StellarExpert, the one-file shop and the
+three commands that reproduce it: [`demo/orbit-meter-demo-w4.mp4`](demo/orbit-meter-demo-w4.mp4)
+(also at <https://github.com/simsue-labs/orbit-meter/releases/download/demo-w4/orbit-meter-demo-w4.mp4>).
 Every screenshot in it is the public page; every number is from the testnet run below. The
 video is rebuilt from stills and a script by `demo/build_video.py` (no screen recording), so
 it can be regenerated after any change.
