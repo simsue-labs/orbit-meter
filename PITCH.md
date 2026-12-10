@@ -42,6 +42,11 @@ tally is also written to a Soroban contract.
   assets: `POST /facilitator/verify` (repeatable) and `POST /facilitator/settle` (once, over a
   shared spent-book), for a quote this server issued or for a merchant that brings its own terms
   and its own payee. A static shop can therefore sell per call without running Horizon code.
+- **The price itself is committed on chain before the payment** (contract v3). A merchant writes
+  the price with `open_quote` before its 402 goes out; the call is booked by `settle_quote` only
+  when the payment matches that entry exactly, and the entry is burned afterwards. A buyer no
+  longer has to trust the seller's server to remember what it quoted — the quote is a ledger
+  entry, and a price opened in one merchant's book is `unknown` in another's.
 
 ## The network view (why a merchant alone cannot build it)
 
@@ -50,9 +55,12 @@ tracker that indexes Stellar's x402 / MPP payments yet."* Orbit Meter's receipt 
 `orbit`/`receipt` event per sale, and `npm run network` reads those events for every listed
 merchant:
 
-- **13 paid calls, 2 independent merchants, 2 payers** indexed from chain events alone
-  (2.9453985 XLM + 0.105 USDC + 0.25 TUSDC on testnet), refreshed on a schedule by a GitHub
-  Action that commits only when a number changes;
+- **paid calls, 2 independent books, several payers** indexed from chain events alone (27 receipts
+  on testnet at the time of writing), refreshed on a schedule by a GitHub Action that commits only
+  when a number changes;
+- **committed prices and the conversion between them** — the v3 books also emit
+  `orbit`/`quote_opened` and `orbit`/`quote_settled`, so the same page shows how many offers were
+  made and how many were paid (98 vs 9 at the last scan: a pay-per-call funnel, not a dashboard);
 - volume is reported **per asset**, because adding XLM to USDC would be a lie;
 - a merchant joins by being listed in `merchants.json` — it does not run this repo's code, which
   is the difference between a tracker and a vendor dashboard.
