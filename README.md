@@ -101,6 +101,21 @@ Three things follow, and they are the point of this repo:
    `webhooks/queue.jsonl` before trying, and `npm run webhooks:flush` re-delivers whatever a shop
    has not confirmed (an interrupted flush is safe — unfinished lines stay pending).
 
+### Unit economics, measured from our own transactions
+
+Not estimates — the fees Horizon charged for the calls in `receipts.jsonl`:
+
+| What | Fee charged | In USD at XLM $0.119 |
+| --- | --- | --- |
+| The buyer's payment (`031463fb…`, `5526f40c…`) | **100 stroops** (0.0000100 XLM) | $0.0000012 |
+| Settling a call into the book (`73766fe1…`, `54b217c9…`) | 44,118 / 43,094 stroops (≈0.0044 XLM) | ≈ $0.00052 |
+| The first settle into a fresh book (`1829dd62…`) | 224,736 stroops (0.0225 XLM) | ≈ $0.0027 |
+
+So a $0.10 call costs about **half a thousandth of a dollar** to bill and prove, and the quote
+itself costs nothing extra: the nonce rides in the memo the payment already has. A thousand calls
+is roughly 4.4 XLM (≈ $0.52) of settlement fees. The first write into a contract pays for its
+storage footprint, which is why a merchant should keep one book rather than one per item.
+
 ## How it works
 
 ```
