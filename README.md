@@ -242,7 +242,7 @@ UNDERPAY asked 0.8395286 XLM, sent 0.8395285 -> http 402 "underpaid:0.8395285"
 STATS    25 paid calls, $4.1500, 1 payer(s)
 ```
 
-`npm run quotes -- --all` then re-reads all four quote-linked calls: **4/4 OK**. `npm run audit`
+`npm run quotes -- --all` then re-reads every quote-linked call: **8/8 OK**. `npm run audit`
 re-reads every receipt: **27/27 confirmed**. The transcript below is the same walkthrough from
 before v3, kept because it is what the 2:28 video shows.
 
