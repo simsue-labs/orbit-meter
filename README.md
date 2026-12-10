@@ -25,6 +25,18 @@ it can be regenerated after any change.
 **In a hurry?** [`JUDGES.md`](JUDGES.md) maps each of the four judging questions to the file,
 command or transaction hash that answers it.
 
+### Verify it in about 60 seconds, from a clean clone
+
+```bash
+git clone https://github.com/simsue-labs/orbit-meter && cd orbit-meter && npm ci
+npm test                 # 141 tests, no network, no keys
+npm run audit            # 25/25 receipts re-read from Horizon (the log ships with the repo)
+npm run quote:anchor     # commits a price, refuses a one-stroop-short payment, books the exact one
+```
+
+The first two need nothing but Node. The third needs a funded testnet key (`.keys/merchant.secret`);
+`npm run demo` makes its own accounts from the faucet if you have none.
+
 ## Who it is for
 
 - **An API seller** (market data, model inference, an indexer, an RPC proxy) that wants to bill
