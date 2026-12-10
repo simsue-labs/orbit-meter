@@ -37,13 +37,16 @@ const entries = fs.existsSync(file)
       .map((l) => JSON.parse(l))
   : [];
 
-const receipt = entries
-  .slice()
-  .reverse()
-  .find((e) => (txArg ? e.txHash === txArg : memoFlag ? e.memo === memoFlag : false));
-if (!receipt) {
-  console.log(`no receipt line for ${txArg || memoFlag || '(nothing given)'} in ${file}`);
-  console.log('pass a payment tx hash or --memo <nonce>; run the demo first if the log is empty');
+const all = args.includes('--all');
+const wanted = all
+  ? entries.slice().reverse().filter((e) => e.chainQuote)
+  : entries
+      .slice()
+      .reverse()
+      .filter((e) => (txArg ? e.txHash === txArg : memoFlag ? e.memo === memoFlag : false));
+if (wanted.length === 0) {
+  console.log(`no receipt line for ${all ? '--all (no receipt has a committed price)' : txArg || memoFlag || '(nothing given)'} in ${file}`);
+  console.log('pass a payment tx hash, --memo <nonce>, or --all; run the demo first if the log is empty');
   process.exit(2);
 }
 
@@ -56,37 +59,17 @@ const secret = fs.existsSync('.keys/merchant.secret') ? fs.readFileSync('.keys/m
 const H = new Horizon.Server(process.env.HORIZON_URL || 'https://horizon-testnet.stellar.org');
 const server = new rpc.Server(process.env.SOROBAN_RPC || 'https://soroban-testnet.stellar.org');
 
-const tx = await H.transactions().transaction(receipt.txHash).call();
-const ops = (await H.operations().forTransaction(receipt.txHash).call()).records;
-const payment = findPayment({
-  transaction: tx,
-  operations: ops,
-  payee: receipt.payee || process.env.PAYEE,
-  asset: receipt.asset,
-  priceStroops: BigInt(Math.round(Number(receipt.amount) * 1e7)),
-  memo: receipt.memo,
-});
-
-console.log(`receipt   ${receipt.resource}  ${receipt.amount} ${receipt.assetLabel || ''}  ${receipt.txHash}`);
-console.log(
-  `payment   ${payment.ok ? 'OK' : 'FAIL'} ${
-    payment.ok
-      ? `${payment.payment.amountStroops} stroops from ${payment.payment.from} (ledger ${tx.ledger_attr ?? '?'})`
-      : payment.reason
-  }`,
-);
-
-if (!contractId || !secret) {
-  console.log('contract  (no contract id or merchant key: skipping the committed-price half)');
-  process.exit(payment.ok ? 0 : 1);
+let contract = null;
+let merchant = null;
+if (contractId && secret) {
+  contract = new Contract(contractId);
+  merchant = Keypair.fromSecret(secret);
 }
 
-const book = new Contract(contractId);
-const merchant = Keypair.fromSecret(secret);
-const read = async (method, arg) => {
+const readContract = async (method, arg) => {
   const acct = await server.getAccount(merchant.publicKey());
   const built = new TransactionBuilder(acct, { fee: '1000000', networkPassphrase: Networks.TESTNET })
-    .addOperation(book.call(method, arg))
+    .addOperation(contract.call(method, arg))
     .setTimeout(30)
     .build();
   const sim = await server.simulateTransaction(built);
@@ -94,23 +77,70 @@ const read = async (method, arg) => {
   return retval ? { ok: true, value: scValToNative(retval) } : { ok: false, detail: sim && sim.error };
 };
 
-const entryName = quoteEntry(receipt.memo, receipt.asset);
-const state = await read('quote_state', nativeToScVal(entryName, { type: 'symbol' }));
-const quote = await read('quote', nativeToScVal(entryName, { type: 'symbol' }));
+async function checkOne(receipt, { verbose = true } = {}) {
+  const tx = await H.transactions().transaction(receipt.txHash).call();
+  const ops = (await H.operations().forTransaction(receipt.txHash).call()).records;
+  const payment = findPayment({
+    transaction: tx,
+    operations: ops,
+    payee: receipt.payee || process.env.PAYEE,
+    asset: receipt.asset,
+    priceStroops: BigInt(Math.round(Number(receipt.amount) * 1e7)),
+    memo: receipt.memo,
+  });
 
-console.log(`committed ${quote.ok ? JSON.stringify(quote.value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)) : quote.detail}  (${entryName})`);
-console.log(`state     ${state.ok ? state.value : `unreadable: ${state.detail}`}`);
+  if (verbose) {
+    console.log(`receipt   ${receipt.resource}  ${receipt.amount} ${receipt.assetLabel || ''}  ${receipt.txHash}`);
+    console.log(
+      `payment   ${payment.ok ? 'OK' : 'FAIL'} ${
+        payment.ok
+          ? `${payment.payment.amountStroops} stroops from ${payment.payment.from} (ledger ${tx.ledger_attr ?? '?'})`
+          : payment.reason
+      }`,
+    );
+  }
 
-let verdict = 'no committed price on chain for this receipt';
-if (quote.ok && state.ok) {
-  const amountMatches = BigInt(quote.value.amount) === BigInt(Math.round(Number(receipt.amount) * 1e7));
-  const resourceOk = quote.value.resource === String(receipt.resource).replace(/[^A-Za-z0-9_]/g, '_');
-  const assetOk = quote.value.asset === assetSymbol(receipt.asset);
-  verdict =
-    state.value === 'paid' && amountMatches && resourceOk && assetOk
-      ? 'OK: the payment matches the price committed on chain, and the quote is burned'
-      : `MISMATCH: state=${state.value} amount=${amountMatches} resource=${resourceOk} asset=${assetOk}`;
-  if (receipt.chainQuote?.txHash) console.log(`settle    https://stellar.expert/explorer/testnet/tx/${receipt.chainQuote.txHash}`);
+  if (!contract) {
+    return { ok: payment.ok, verdict: payment.ok ? 'OK: payment verified (no contract configured)' : `FAIL: ${payment.reason}`, receipt };
+  }
+
+  const entryName = quoteEntry(receipt.memo, receipt.asset);
+  const state = await readContract('quote_state', nativeToScVal(entryName, { type: 'symbol' }));
+  const quote = await readContract('quote', nativeToScVal(entryName, { type: 'symbol' }));
+  if (verbose) {
+    console.log(`committed ${quote.ok ? JSON.stringify(quote.value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)) : quote.detail}  (${entryName})`);
+    console.log(`state     ${state.ok ? state.value : `unreadable: ${state.detail}`}`);
+  }
+
+  let verdict = 'no committed price on chain for this receipt';
+  if (quote.ok && state.ok) {
+    const amountMatches = BigInt(quote.value.amount) === BigInt(Math.round(Number(receipt.amount) * 1e7));
+    const resourceOk = quote.value.resource === String(receipt.resource).replace(/[^A-Za-z0-9_]/g, '_');
+    const assetOk = quote.value.asset === assetSymbol(receipt.asset);
+    verdict =
+      state.value === 'paid' && amountMatches && resourceOk && assetOk
+        ? 'OK: the payment matches the price committed on chain, and the quote is burned'
+        : `MISMATCH: state=${state.value} amount=${amountMatches} resource=${resourceOk} asset=${assetOk}`;
+    if (verbose && receipt.chainQuote?.txHash) {
+      console.log(`settle    https://stellar.expert/explorer/testnet/tx/${receipt.chainQuote.txHash}`);
+    }
+  }
+  if (verbose) console.log(`verdict   ${verdict}`);
+  return { ok: payment.ok && verdict.startsWith('OK'), verdict, receipt, entry: entryName };
 }
-console.log(`verdict   ${verdict}`);
-process.exit(verdict.startsWith('OK') ? 0 : 1);
+
+let failed = 0;
+for (const receipt of wanted) {
+  try {
+    const result = await checkOne(receipt, { verbose: !all });
+    if (all) {
+      console.log(`${result.ok ? 'OK  ' : 'FAIL'} ${receipt.txHash.slice(0, 12)}… ${receipt.amount} ${receipt.assetLabel || ''} ${receipt.resource} — ${result.verdict}`);
+    }
+    if (!result.ok) failed += 1;
+  } catch (err) {
+    failed += 1;
+    console.log(`${all ? 'FAIL ' : ''}${receipt.txHash.slice(0, 12)}… ${err.message}`);
+  }
+}
+if (all) console.log(`\n${wanted.length - failed}/${wanted.length} receipts with a committed price check out`);
+process.exit(failed === 0 ? 0 : 1);
