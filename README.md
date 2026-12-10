@@ -577,6 +577,8 @@ Not finished, and not claimed:
   The **spent-hash** store can persist to a file
   (`SPENT_LOG=spent.jsonl`, the default in `serve`/`demo`), so a restart cannot let the same
   payment buy a second call; multi-instance still needs a shared store (Redis/Postgres).
+- `npm run serve` takes the same switch (`ONCHAIN_QUOTES=1 npm run serve`) and `/health` then
+  reports `quoteBook: {mode: "stellar:<contract id>"}` instead of `process`.
 - the served market data is a **real public spot feed** in `serve`/`demo` (Coinbase stats,
   labelled with `source`, `asOf`, `cached`, `stale`, and `unavailable` when the feed is down);
   only when a meter is built with no `market` — the offline tests — is the body the
