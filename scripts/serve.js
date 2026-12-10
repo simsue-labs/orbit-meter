@@ -10,6 +10,7 @@ import { createServer, createReceiptStore } from '../src/meter.js';
 import { createStellarVerifier } from '../src/stellar-pay.js';
 import { createReceiptLog } from '../src/receipts.js';
 import { createRateDesk } from '../src/rates.js';
+import { createMarketFeed } from '../src/market.js';
 import { readPrice } from '../src/reflector.js';
 
 const PORT = Number(process.env.PORT || 8791);
@@ -61,6 +62,9 @@ const server = createServer({
   usdPrice: Number(process.env.USD_PRICE || 0.1),
   usdPremiumPrice: Number(process.env.USD_PREMIUM || 0.25),
   receiptLog: createReceiptLog({ file: RECEIPT_LOG }),
+  // The paid resource gets real numbers: public spot stats, labelled with their
+  // source and age, and an explicit "unavailable" instead of an invented price.
+  market: createMarketFeed(),
 });
 
 server.listen(PORT, () => {

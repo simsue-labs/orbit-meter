@@ -393,7 +393,7 @@ goods secret serves them from something that can check the receipt, which is wha
 
 ## Tests
 
-`npm test` runs 93 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 103 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -412,7 +412,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 93/93 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 103/103 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
@@ -427,6 +427,7 @@ history with dates; nothing here is backdated.
 src/stellar-pay.js     amounts, asset matching, the Horizon verifier
 src/assets.js          issuer-pinned asset registry, USD desk, stroop arithmetic
 src/rates.js           USD rates: on-chain oracle, then public feed, then a labelled fallback
+src/market.js          the paid resource's data: public spot stats, cached, labelled, never invented
 src/reflector.js       reads XLM/USD from Reflector's SEP-40 contract by simulation
 src/receipt-book.js    writes each served call into the on-chain receipt book (per asset)
 src/network-index.js   decodes orbit/receipt contract events and aggregates the network
@@ -450,7 +451,7 @@ scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-m
 scripts/facilitator-demo.js  live testnet proof of verify + settle (quote-bound and stateless)
 examples/merchant-without-horizon/  a shop with no Stellar code, settling through the facilitator
 examples/static-shop/  a shop that is one HTML file, buying over CORS (and its headless twin)
-test/                  93 offline tests
+test/                  103 offline tests
 ```
 
 ## What was built during the submission window
@@ -507,3 +508,32 @@ Not finished, and not claimed:
    and a wallet in the page), so a shop with no server at all can sell per call.
 
 MIT licensed.
+
+## The numbers we sell are real, and say where they came from
+
+A pay-per-call market meter that serves a hash-derived price is a demo of the
+plumbing and a lie about the data. `src/market.js` reads Coinbase's public spot
+stats (`/products/{SYM}-USD/stats`, no key, one GET) and the paid response says
+exactly what it is:
+
+```json
+{ "symbol": "BTC", "last": 47616.37, "open24h": 50800, "high24h": 51081.43,
+  "low24h": 47133.03, "change24hPct": -6.267, "source": "coinbase-spot",
+  "asOf": "2026-12-10T17:45:05.062Z", "cached": false, "stale": false }
+```
+
+Three rules the module keeps, each with a test:
+
+- **Never invent a number.** If the feed fails and there is no earlier
+  observation, the paid body carries `source: "unavailable"` and the error —
+  the buyer still gets their receipt, and gets no fake price.
+- **Never pass old data off as fresh.** Inside the TTL the answer is `cached`;
+  after a failure the last real observation is served with `stale: true` and its
+  real `asOf`.
+- **Say which feed answers.** `GET /health` shows `source`, endpoint, cache
+  window, last error and last success, so an operator (or a judge) can see that
+  live data is live.
+
+Without a feed the server falls back to the illustrative snapshot, now labelled
+`source: "illustrative"` and stating that no market feed is configured, so it
+cannot be mistaken for market data.

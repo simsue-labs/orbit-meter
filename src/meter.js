@@ -135,6 +135,9 @@ function challenge({ resource, options, payTo, memo, description = 'Orbit Meter 
 }
 
 function snapshot(symbol) {
+  // The fallback body, used only when no market feed was wired in. It is labelled
+  // as illustrative on purpose: a paid call must never present an invented price
+  // as a market observation. `scripts/serve.js` wires the real feed.
   const seed = crypto.createHash('sha256').update(symbol).digest();
   const base = 0.5 + (seed[0] / 255);
   return {
@@ -143,7 +146,8 @@ function snapshot(symbol) {
     spotXlmPerUnit: Number(base.toFixed(4)),
     realizedVol24hPct: Number(((seed[1] / 255) * 4).toFixed(2)),
     riskScore: Math.min(99, Math.round((seed[2] / 255) * 60 + (seed[3] % 20))),
-    note: 'Illustrative snapshot served through a paid Stellar meter.',
+    source: 'illustrative',
+    note: 'Illustrative snapshot served through a paid Stellar meter; no market feed is configured.',
   };
 }
 
@@ -262,6 +266,10 @@ export function createServer({
   usdPremiumPrice = 0.25,
   receiptLog = null,
   networkView = null,
+  // Where a paid market call gets its numbers. `null` keeps the labelled
+  // illustrative snapshot (offline tests, demos); `createMarketFeed()` from
+  // src/market.js reads a public spot feed and never invents a price.
+  market = null,
   facilitator = null,
   // Which pages may call the facilitator from a browser. A shop that is a
   // static HTML file has no server to proxy its calls, so the facilitator is
@@ -375,6 +383,7 @@ export function createServer({
         payee,
         accepts: optionsFor('market').map((o) => ({ asset: assetLabel(o.asset), amount: o.amount })),
         rates: rateDesk ? rateDesk.rates() : undefined,
+        market: market ? market.describe() : { source: 'illustrative' },
         facilitator: { supported: '/facilitator/supported', quote: '/facilitator/quote', verify: '/facilitator/verify', settle: '/facilitator/settle' },
       }, corsFor(req));
     }
@@ -505,9 +514,10 @@ export function createServer({
     };
     // x402 v2 style: the settlement receipt travels in a header as well, so a
     // client can log it without parsing the body.
+    const data = market ? await market.get(m[2].toUpperCase()) : snapshot(m[2].toUpperCase());
     return send(
       200,
-      { ...snapshot(m[2].toUpperCase()), paid },
+      { ...data, paid },
       { 'payment-response': Buffer.from(JSON.stringify({ success: true, ...paid })).toString('base64') },
     );
   });
