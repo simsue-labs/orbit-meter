@@ -86,6 +86,10 @@ Three things follow, and they are the point of this repo:
    `73766fe1d3bd2f4ced845ccf368fe3e71b04387882f70b7434daba2df50be2f3` (ledger 6180980),
    TUSDC settle `54b217c9156864575c77bf5c13e166250547e865ec7464062f9794e9a4a87a99`
    (ledger 6180989), with the replay, memo-mismatch and underpay refusals after them.
+   Every 402 commits a price, including the ones a buyer declines — that is why the public
+   tracker shows far more committed prices than settled ones (61 vs 5 on 2026-12-11). The gap is
+   the honest shape of a pay-per-call funnel, not a bug: an offer that was never paid is still an
+   offer, and it expires on its own.
 5. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
    and the dashboard are computed from it, and `npm run audit` re-reads every line from
    Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
