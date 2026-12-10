@@ -20,6 +20,9 @@
   a { color: #7cc2ff; text-decoration: none; }
   footer { margin-top: 40px; color: #6d7ea6; font-size: 12px; }
   .empty { color: #6d7ea6; padding: 12px 0; }
+  .checks { margin: 0; padding-left: 20px; color: #c9d4ee; max-width: 78ch; }
+  .checks li { margin: 7px 0; line-height: 1.5; }
+  .checks b { color: #eaf0ff; }
 </style></head>
 <body><main>
   <h1>Orbit Meter</h1>
@@ -28,11 +31,11 @@
     <span class="mono">receipts.jsonl</span>, and <span class="mono">npm run audit</span> re-checked every row
     against Horizon. Run <span class="mono">npm run demo</span> to make your own.
   </p>
-  <p class="sub">Pay-per-call data, settled on Stellar · merchant <span class="mono">GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</span> · Stellar testnet · generated 2026-12-10T18:03:02.913Z</p>
+  <p class="sub">Pay-per-call data, settled on Stellar · merchant <span class="mono">GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</span> · Stellar testnet · generated 2026-12-10T18:52:00.819Z</p>
 
   <div class="cards">
-    <div class="card"><div class="k">Paid calls</div><div class="v">15</div></div>
-    <div class="card"><div class="k">Revenue (USD)</div><div class="v">$2.55</div></div>
+    <div class="card"><div class="k">Paid calls</div><div class="v">21</div></div>
+    <div class="card"><div class="k">Revenue (USD)</div><div class="v">$3.45</div></div>
     <div class="card"><div class="k">Unique payers</div><div class="v">1</div></div>
     <div class="card"><div class="k">Assets accepted</div><div class="v">2</div></div>
   </div>
@@ -40,19 +43,69 @@
   <h2>Calls per hour (last 12)</h2>
   <p class="sub">Busiest hour in this window: 9 calls.</p>
   <svg viewBox="0 0 320 48" width="100%" height="48" role="img" aria-label="calls per hour">
-    <polyline fill="none" stroke="#7cc2ff" stroke-width="2" points="0.0,46.0 29.1,46.0 58.2,46.0 87.3,46.0 116.4,46.0 145.5,46.0 174.5,46.0 203.6,46.0 232.7,46.0 261.8,2.0 290.9,16.7 320.0,46.0" />
+    <polyline fill="none" stroke="#7cc2ff" stroke-width="2" points="0.0,46.0 29.1,46.0 58.2,46.0 87.3,46.0 116.4,46.0 145.5,46.0 174.5,46.0 203.6,46.0 232.7,46.0 261.8,2.0 290.9,16.7 320.0,16.7" />
   </svg>
 
   <h2>By asset</h2>
-  <table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr><tr><td>XLM</td><td>7</td>
-        <td>5.8925362</td><td>$0.7000</td></tr><tr><td>TUSDC</td><td>8</td>
-        <td>1.8500000</td><td>$1.8500</td></tr></table>
+  <table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr><tr><td>XLM</td><td>11</td>
+        <td>9.2480282</td><td>$1.1000</td></tr><tr><td>TUSDC</td><td>10</td>
+        <td>2.3500000</td><td>$2.3500</td></tr></table>
 
   <h2>By resource</h2>
-  <table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr><tr><td class="mono">/v1/market/BTC</td><td>8</td><td>$0.8000</td></tr><tr><td class="mono">/v1/deep/BTC</td><td>7</td><td>$1.7500</td></tr></table>
+  <table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr><tr><td class="mono">/v1/market/BTC</td><td>12</td><td>$1.2000</td></tr><tr><td class="mono">/v1/deep/BTC</td><td>9</td><td>$2.2500</td></tr></table>
+
+  <h2>How a receipt is checked</h2>
+  <ol class="checks">
+    <li><b>The payment carries a quote.</b> The 402 hands out a 28-byte memo and a price in the asset the buyer holds; the payment's text memo must be a quote this merchant issued for this resource, and it must be unspent.</li>
+    <li><b>The price was committed first.</b> With the v3 receipt book the price is written to Stellar <i>before</i> the 402 is sent (<span class="mono">open_quote</span>); the payment has to match that entry exactly, and settling it (<span class="mono">settle_quote</span>) books the call and burns the quote, so one price cannot pay twice.</li>
+    <li><b>The chain is asked, not the log.</b> The verifier reads the transaction and its operations from Horizon: the amount is at least the quoted price, the asset code <i>and issuer</i> are pinned, and the payment has two ledgers of finality behind it.</li>
+    <li><b>Anyone can re-run it.</b> <span class="mono">npm run audit</span> re-reads every row below from Horizon; <span class="mono">npm run network</span> rebuilds the tracker from contract events; <span class="mono">npm run quote:anchor</span> shows the committed price being enforced.</li>
+  </ol>
 
   <h2>Latest receipts</h2>
   <table><tr><th>Time (UTC)</th><th>Resource</th><th>Paid</th><th>Transaction</th><th>Payer</th><th>Ledger</th></tr><tr>
+        <td class="mono">2026-12-10 18:50:16</td>
+        <td>/v1/deep/BTC</td>
+        <td>0.2500000 TUSDC</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/5526f40cd3fa02e3e790be3c9996d4f5bb922fa61752a7370fc348c707d43ac1" rel="noreferrer">5526f40c…3ac1</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180989</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 18:49:31</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8389262 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/031463fba5060af45931d1aab4f5ad06420113b140df9dc2c4606529b72288e3" rel="noreferrer">031463fb…88e3</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180980</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 18:48:01</td>
+        <td>/v1/deep/BTC</td>
+        <td>0.2500000 TUSDC</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/1515f98712281957bd237e46cf06f172af55a7c987ce9592f3c40438b9a7efb0" rel="noreferrer">1515f987…efb0</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180962</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 18:47:16</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8389262 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/f05fcea2f8283040e5614aefc164aeaf54db35a8d3bc2d685981bb9ca6d14be6" rel="noreferrer">f05fcea2…4be6</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180953</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 18:45:35</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8388198 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/9f9bffbe9d89904455525e312d2c80ccd29325bfc6e8e610a9cfcc8c5b4edc58" rel="noreferrer">9f9bffbe…dc58</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180934</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 18:44:15</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8388198 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/70b43d8c8d8f10dbe796f8e7e50539fb8b651b6a5f5e77d4174c668a0069b8dd" rel="noreferrer">70b43d8c…b8dd</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6180918</td>
+      </tr><tr>
         <td class="mono">2026-12-10 17:54:08</td>
         <td>/v1/deep/BTC</td>
         <td>0.2500000 TUSDC</td>
@@ -161,5 +214,5 @@
 
   <footer>Every row is a Stellar payment. Re-check them independently with <span class="mono">npm run audit</span>
   · the whole network (every merchant's receipts, from chain events) is at <a href="network.html">network.html</a>
-  (it re-reads each transaction from Horizon). Log: <span class="mono">2026-12-10T16:01:58.598Z</span> → <span class="mono">2026-12-10T17:54:08.639Z</span>.</footer>
+  (it re-reads each transaction from Horizon). Log: <span class="mono">2026-12-10T16:01:58.598Z</span> → <span class="mono">2026-12-10T18:50:16.580Z</span>.</footer>
 </main></body></html>

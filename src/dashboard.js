@@ -63,6 +63,9 @@ export function renderDashboard({ stats, entries = [], merchant, network, explor
   a { color: #7cc2ff; text-decoration: none; }
   footer { margin-top: 40px; color: #6d7ea6; font-size: 12px; }
   .empty { color: #6d7ea6; padding: 12px 0; }
+  .checks { margin: 0; padding-left: 20px; color: #c9d4ee; max-width: 78ch; }
+  .checks li { margin: 7px 0; line-height: 1.5; }
+  .checks b { color: #eaf0ff; }
 </style></head>
 <body><main>
   <h1>Orbit Meter</h1>
@@ -84,6 +87,14 @@ export function renderDashboard({ stats, entries = [], merchant, network, explor
 
   <h2>By resource</h2>
   ${resourceRows ? `<table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr>${resourceRows}</table>` : '<p class="empty">No paid calls yet.</p>'}
+
+  <h2>How a receipt is checked</h2>
+  <ol class="checks">
+    <li><b>The payment carries a quote.</b> The 402 hands out a 28-byte memo and a price in the asset the buyer holds; the payment's text memo must be a quote this merchant issued for this resource, and it must be unspent.</li>
+    <li><b>The price was committed first.</b> With the v3 receipt book the price is written to Stellar <i>before</i> the 402 is sent (<span class="mono">open_quote</span>); the payment has to match that entry exactly, and settling it (<span class="mono">settle_quote</span>) books the call and burns the quote, so one price cannot pay twice.</li>
+    <li><b>The chain is asked, not the log.</b> The verifier reads the transaction and its operations from Horizon: the amount is at least the quoted price, the asset code <i>and issuer</i> are pinned, and the payment has two ledgers of finality behind it.</li>
+    <li><b>Anyone can re-run it.</b> <span class="mono">npm run audit</span> re-reads every row below from Horizon; <span class="mono">npm run network</span> rebuilds the tracker from contract events; <span class="mono">npm run quote:anchor</span> shows the committed price being enforced.</li>
+  </ol>
 
   <h2>Latest receipts</h2>
   ${
