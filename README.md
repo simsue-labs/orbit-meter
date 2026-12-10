@@ -62,7 +62,7 @@ Three things follow, and they are the point of this repo:
    drops any asset it does not hold or any price above its per-call ceiling, picks the cheapest
    of the rest by USD, pays, retries until the ledger closes, and reads the data. `npm run agent`
    runs it against the meter end to end.
-4. **The tally lives on chain too.** `contracts/orbit-receipt` is a Soroban contract
+4. **The tally lives on chain too (and now the prices).** `contracts/orbit-receipt` is a Soroban contract
    (`CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG` on testnet) where the merchant
    records each paid call: `record(payer, resource, asset, amount, ledger)` behind
    `require_auth` of the merchant, keyed by ledger so the same payment cannot be counted twice,
@@ -461,7 +461,7 @@ goods secret serves them from something that can check the receipt, which is wha
 
 ## Tests
 
-`npm test` runs 127 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 130 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -480,7 +480,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 127/127 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 15/15 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 13 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 130/130 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 15/15 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 13 calls across two independent merchants |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |

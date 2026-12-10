@@ -12,6 +12,10 @@
       "label": "Chart Shop (testnet)",
       "network": "testnet",
       "operator": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET"
+    },
+    {
+      "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
+      "label": "SIMSUE Labs (quote book v3)"
     }
   ]
 }

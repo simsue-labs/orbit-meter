@@ -9,7 +9,7 @@
 // from this repo, which is the point.
 import fs from 'node:fs';
 import path from 'node:path';
-import { scanNetwork, aggregateNetwork } from '../src/network-index.js';
+import { scanNetwork, aggregateNetwork, scanQuotes, aggregateQuotes } from '../src/network-index.js';
 import { renderNetworkPage } from '../src/network-page.js';
 
 const args = process.argv.slice(2);
@@ -51,6 +51,25 @@ const { records, latestLedger, pages } = await scanNetwork({
   log: (line) => console.log(line),
 });
 
+// Quote events come from the same books, but only v3 writes them: a merchant on
+// the old contract simply contributes nothing here. A failure to read them must
+// not cost the receipt view, so it is caught and reported.
+let quoteView = null;
+try {
+  const { quotes } = await scanQuotes({
+    contracts: merchants,
+    rpcUrl,
+    startLedger: startLedger ? Number(startLedger) : null,
+    log: (line) => console.log(line),
+  });
+  quoteView = aggregateQuotes(quotes, { merchants });
+  console.log(
+    `[network] quotes: ${quoteView.totals.committed} committed, ${quoteView.totals.settled} settled, ${quoteView.totals.unpaid} unpaid`,
+  );
+} catch (err) {
+  console.log(`[network] quotes (skipped: ${err.message})`);
+}
+
 const generatedAt = new Date().toISOString();
 const network = aggregateNetwork(records, { merchants, generatedAt });
 
@@ -61,6 +80,7 @@ const snapshot = {
   pagesScanned: pages,
   merchants,
   network,
+  quotes: quoteView,
   records: records.map((r) => ({ ...r, amount: r.amount.toString() })),
 };
 
@@ -69,6 +89,7 @@ fs.writeFileSync(outPath, `${JSON.stringify(snapshot, null, 2)}\n`);
 
 const html = renderNetworkPage({
   network,
+  quotes: quoteView,
   generatedAt,
   ledgerRange: records.length
     ? [Math.min(...records.map((r) => r.ledger)), Math.max(...records.map((r) => r.ledger))]

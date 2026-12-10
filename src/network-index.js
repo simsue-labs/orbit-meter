@@ -145,6 +145,149 @@ export function decodeReceiptEvent(event, { contracts = null } = {}) {
 }
 
 /**
+ * The quote registry's events (contract v3).
+ *
+ * The receipt event says "this call was paid"; the quote events say "this price
+ * was committed, and this price was honoured". A tracker that shows both can
+ * answer a question a receipt alone cannot: how many of the prices a merchant
+ * offered were actually paid, and how many expired unpaid.
+ */
+export const QUOTE_TOPICS = {
+  opened: ['orbit', 'quote_opened'],
+  settled: ['orbit', 'quote_settled'],
+};
+
+/**
+ * Turn one RPC event into a quote record, or null when it is not one of ours.
+ *
+ *   opened  — { entry, resource, asset, amount (BigInt), expiresAt, ledger, txHash }
+ *   settled — { entry, resource, ledger, txHash }
+ */
+export function decodeQuoteEvent(event, { contracts = null } = {}) {
+  if (!event || event.type !== 'contract') return null;
+  const contractId = contractIdOf(event);
+  if (!contractId) return null;
+  if (Array.isArray(contracts) && contracts.length > 0) {
+    const wanted = contracts.map((c) => (typeof c === 'string' ? c : c.contractId));
+    if (!wanted.includes(contractId)) return null;
+  }
+  const topics = (event.topic || []).map(readScVal);
+  if (topics.length < 3) return null;
+  const kind =
+    topics[1] === QUOTE_TOPICS.opened[1]
+      ? 'quote_opened'
+      : topics[1] === QUOTE_TOPICS.settled[1]
+        ? 'quote_settled'
+        : null;
+  if (!kind) return null;
+  if (topics[0] !== ORBIT_TOPICS[0]) return null;
+  const entry = topics[2];
+  if (typeof entry !== 'string') return null;
+
+  const body = readEventBody(event.value);
+  if (!body) return null;
+  const base = {
+    kind,
+    contractId,
+    entry,
+    ledger:
+      typeof body.ledger === 'bigint'
+        ? Number(body.ledger)
+        : typeof event.ledger === 'number'
+          ? event.ledger
+          : null,
+    closedAt: event.ledgerClosedAt || null,
+    txHash: event.txHash || null,
+    eventId: event.id || `${contractId}:${entry}`,
+  };
+  if (kind === 'quote_opened') {
+    const { resource, asset, amount, expires_at: expiresAt } = body;
+    if (typeof resource !== 'string' || typeof asset !== 'string') return null;
+    if (typeof amount !== 'bigint' || amount <= 0n) return null;
+    return { ...base, resource, asset, amount, expiresAt: typeof expiresAt === 'bigint' ? Number(expiresAt) : null };
+  }
+  const { resource } = body;
+  if (typeof resource !== 'string') return null;
+  return { ...base, resource };
+}
+
+/** Scan the same contract list for quote events only. */
+export async function scanQuotes({
+  contracts,
+  rpcUrl = 'https://soroban-testnet.stellar.org',
+  startLedger = null,
+  server = null,
+  pageSize = 200,
+  maxPages = 50,
+  log = () => {},
+} = {}) {
+  const list = (contracts || []).map((c) => (typeof c === 'string' ? { contractId: c } : c));
+  if (list.length === 0) return { quotes: [], latestLedger: null, pages: 0 };
+  const S = server || new rpc.Server(rpcUrl);
+  const latest = await S.getLatestLedger();
+  const from = startLedger ?? Math.max(Number(latest.sequence) - 1000, 0);
+
+  const quotes = [];
+  let cursor = null;
+  let pages = 0;
+  for (let i = 0; i < maxPages; i += 1) {
+    const req = { filters: [{ type: 'contract', contractIds: list.map((c) => c.contractId) }], limit: pageSize };
+    if (cursor) req.cursor = cursor;
+    else req.startLedger = from;
+    const page = await S.getEvents(req);
+    pages += 1;
+    for (const ev of page.events || []) {
+      const rec = decodeQuoteEvent(ev, { contracts: list });
+      if (rec) quotes.push(rec);
+    }
+    log(`[network] page ${pages}: ${(page.events || []).length} events, ${quotes.length} quote records`);
+    if (!page.events || page.events.length < pageSize) break;
+    const next = page.cursor;
+    if (!next || next === cursor) break;
+    cursor = next;
+  }
+  return { quotes, latestLedger: Number(latest.sequence), pages };
+}
+
+/**
+ * Aggregate quote records per merchant: committed, settled, and the difference
+ * (prices that were offered and never paid — expired or simply unused).
+ */
+export function aggregateQuotes(quotes = [], { merchants = [] } = {}) {
+  const byContract = new Map();
+  const seen = new Set();
+  for (const q of quotes) {
+    // A re-scan must not double-count: the event id is the identity.
+    if (seen.has(q.eventId)) continue;
+    seen.add(q.eventId);
+    if (!byContract.has(q.contractId)) {
+      byContract.set(q.contractId, { contractId: q.contractId, opened: 0, settled: 0, firstLedger: null, lastLedger: null });
+    }
+    const row = byContract.get(q.contractId);
+    if (q.kind === 'quote_opened') row.opened += 1;
+    else row.settled += 1;
+    if (q.ledger != null) {
+      row.firstLedger = row.firstLedger == null ? q.ledger : Math.min(row.firstLedger, q.ledger);
+      row.lastLedger = row.lastLedger == null ? q.ledger : Math.max(row.lastLedger, q.ledger);
+    }
+  }
+  const labels = new Map(merchants.map((m) => [m.contractId, m.label]));
+  const rows = [...byContract.values()].map((r) => ({
+    ...r,
+    label: labels.get(r.contractId) || null,
+    unpaid: Math.max(0, r.opened - r.settled),
+  }));
+  return {
+    merchants: rows.sort((a, b) => b.opened - a.opened),
+    totals: {
+      committed: rows.reduce((n, r) => n + r.opened, 0),
+      settled: rows.reduce((n, r) => n + r.settled, 0),
+      unpaid: rows.reduce((n, r) => n + r.unpaid, 0),
+    },
+  };
+}
+
+/**
  * Aggregate records into a network view.
  *
  * A paid call is identified by (contract, resource, ledger): the contract itself

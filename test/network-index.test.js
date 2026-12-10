@@ -14,6 +14,8 @@ import {
   readScVal,
   readEventBody,
   aggregateNetwork,
+  aggregateQuotes,
+  decodeQuoteEvent,
   formatAmount,
   scanNetwork,
 } from '../src/network-index.js';
@@ -238,4 +240,80 @@ test('serves the network snapshot at /network', async () => {
   } finally {
     server.close();
   }
+});
+
+// ---- the quote registry's events (contract v3) -----------------------------
+
+const quoteEvent = ({
+  kind = 'opened',
+  contractId = MERCHANT_A,
+  entry = '546692103bc44357_native',
+  resource = '_v1_market_BTC',
+  asset = 'native',
+  amount = '10000000',
+  expiresAt = 1796928800,
+  ledger = 6180500,
+  id = '0002',
+} = {}) => ({
+  type: 'contract',
+  ledger,
+  ledgerClosedAt: '2026-12-11T03:30:00Z',
+  id,
+  txHash: 'b'.repeat(64),
+  contractId,
+  topic: [{ symbol: 'orbit' }, { symbol: kind === 'opened' ? 'quote_opened' : 'quote_settled' }, { symbol: entry }],
+  value: {
+    map:
+      kind === 'opened'
+        ? [
+            { key: { symbol: 'resource' }, val: { symbol: resource } },
+            { key: { symbol: 'asset' }, val: { symbol: asset } },
+            { key: { symbol: 'amount' }, val: { i128: amount } },
+            { key: { symbol: 'expires_at' }, val: { u64: String(expiresAt) } },
+          ]
+        : [
+            { key: { symbol: 'resource' }, val: { symbol: resource } },
+            { key: { symbol: 'ledger' }, val: { u64: String(ledger) } },
+          ],
+  },
+});
+
+test('decodes a committed price and a settled price into typed records', () => {
+  const opened = decodeQuoteEvent(quoteEvent());
+  assert.equal(opened.kind, 'quote_opened');
+  assert.equal(opened.entry, '546692103bc44357_native');
+  assert.equal(opened.resource, '_v1_market_BTC');
+  assert.equal(opened.asset, 'native');
+  assert.equal(opened.amount, 10000000n);
+  assert.equal(opened.expiresAt, 1796928800);
+  assert.equal(opened.ledger, 6180500);
+
+  const settled = decodeQuoteEvent(quoteEvent({ kind: 'settled', id: '0003' }));
+  assert.equal(settled.kind, 'quote_settled');
+  assert.equal(settled.entry, '546692103bc44357_native');
+  assert.equal(settled.ledger, 6180500);
+});
+
+test('a quote event that is not ours, or is not well formed, is ignored', () => {
+  assert.equal(decodeQuoteEvent(plainEvent()), null); // a receipt, not a quote
+  assert.equal(decodeQuoteEvent(quoteEvent({ amount: '0' })), null); // a price of zero is not a price
+  assert.equal(decodeQuoteEvent(quoteEvent({ contractId: 'COTHER' }), { contracts: [{ contractId: MERCHANT_A }] }), null);
+  assert.equal(decodeQuoteEvent({ ...quoteEvent(), type: 'system' }), null);
+  assert.equal(decodeQuoteEvent({ ...quoteEvent(), value: null }), null);
+});
+
+test('quote totals are committed, settled, and the difference — without double counting', () => {
+  const quotes = [
+    decodeQuoteEvent(quoteEvent({ id: 'q1' })),
+    decodeQuoteEvent(quoteEvent({ kind: 'settled', id: 'q2' })),
+    decodeQuoteEvent(quoteEvent({ id: 'q3', entry: 'aaaa_native' })),
+    // A re-scan of the same page must not inflate the numbers.
+    decodeQuoteEvent(quoteEvent({ id: 'q1' })),
+  ];
+  const agg = aggregateQuotes(quotes, { merchants: [{ contractId: MERCHANT_A, label: 'A' }] });
+  assert.deepEqual(agg.totals, { committed: 2, settled: 1, unpaid: 1 });
+  assert.equal(agg.merchants[0].label, 'A');
+  assert.equal(agg.merchants[0].opened, 2);
+  assert.equal(agg.merchants[0].settled, 1);
+  assert.equal(agg.merchants[0].unpaid, 1);
 });

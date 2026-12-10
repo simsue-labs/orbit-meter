@@ -34,6 +34,7 @@ function bars(merchants) {
 
 export function renderNetworkPage({
   network,
+  quotes = null,
   explorerBase = 'https://stellar.expert/explorer/testnet/contract',
   generatedAt = null,
   ledgerRange = null,
@@ -117,6 +118,29 @@ export function renderNetworkPage({
     <div class="card"><div class="k">Distinct payers</div><div class="v">${totals.distinctPayers ?? 0}</div></div>
     ${assetCards}
   </div>
+
+  ${
+    quotes && quotes.merchants && quotes.merchants.length
+      ? `<h2>Committed prices <span class="sub">(contract v3)</span></h2>
+  <p class="sub">A v3 book writes the price before its 402 goes out, then settles the call against it.
+  Committed <strong>${quotes.totals.committed}</strong> · settled <strong>${quotes.totals.settled}</strong>
+  · offered and not paid <strong>${quotes.totals.unpaid}</strong> (expired or simply unused
+  — ${quotes.totals.committed ? Math.round((quotes.totals.settled / quotes.totals.committed) * 100) : 0}% of challenges were paid). A merchant on the older
+  contract contributes nothing here — the absence is the old contract, not a missing sale.</p>
+  <table>
+    <tr><th>Merchant</th><th>Committed</th><th>Settled</th><th>Unpaid</th><th>Ledgers</th></tr>
+    ${quotes.merchants
+      .map(
+        (m) => `<tr>
+        <td>${m.label ? `<strong>${escapeHtml(m.label)}</strong><br>` : ''}<a class="mono" href="${escapeHtml(explorerBase)}/${escapeHtml(m.contractId)}" rel="noreferrer">${escapeHtml(short(m.contractId, 10))}</a></td>
+        <td>${m.opened}</td><td>${m.settled}</td><td>${m.unpaid}</td>
+        <td class="mono">${m.firstLedger ?? '—'}–${m.lastLedger ?? '—'}</td>
+      </tr>`,
+      )
+      .join('')}
+  </table>`
+      : ''
+  }
 
   <h2>Calls by merchant</h2>
   ${merchants.length ? bars(merchants) : '<p class="empty">No receipts indexed yet.</p>'}
