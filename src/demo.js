@@ -13,6 +13,7 @@ import { createStellarVerifier } from './stellar-pay.js';
 import { createReceiptLog } from './receipts.js';
 import { fromStroops } from './assets.js';
 import { createRateDesk } from './rates.js';
+import { readPrice } from './reflector.js';
 
 const H = new Horizon.Server(process.env.HORIZON_URL || 'https://horizon-testnet.stellar.org');
 const PORT = Number(process.env.PORT || 8791);
@@ -88,10 +89,14 @@ async function main() {
 
   // One live read of XLM/USD so the printed price is a real market price; the
   // static rate stays the fallback, so the demo still runs if the feed is down.
-  const rateDesk = createRateDesk({ fallback: { XLM: XLM_RATE, TUSDC: 1 }, symbols: ['XLM'] });
+  const rateDesk = createRateDesk({
+    fallback: { XLM: XLM_RATE, TUSDC: 1 },
+    symbols: ['XLM'],
+    oracle: (symbol) => readPrice({ symbol, network: process.env.STELLAR_NETWORK || 'testnet' }),
+  });
   await rateDesk.refresh();
   const xlmRate = rateDesk.rateFor('XLM');
-  console.log(`rate     XLM $${xlmRate.rate} (${xlmRate.source})`);
+  console.log(`rate     XLM $${xlmRate.rate} (${xlmRate.source}${xlmRate.contractId ? ` ${xlmRate.contractId.slice(0, 6)}…` : ''})`);
 
   const offers = [{ asset: { type: 'native', symbol: 'XLM' }, rate: XLM_RATE }];
   const tokenAsset = demoIssuer ? { type: 'credit_alphanum4', code: 'TUSDC', issuer: demoIssuer, symbol: 'TUSDC' } : null;

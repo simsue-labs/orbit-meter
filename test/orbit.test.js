@@ -329,3 +329,58 @@ test('a paid call returns a PAYMENT-RESPONSE header with the settlement', async 
     assert.equal(receipt.txHash, TX);
   });
 });
+
+test('an on-chain oracle outranks the web feed, and a dead oracle falls back to it', async () => {
+  let t = 1_000_000;
+  const desk = createRateDesk({
+    fallback: { XLM: 0.35 },
+    oracle: async () => ({ rate: 0.2, timestamp: 999_000 }),
+    fetchImpl: feedOk('0.5'),
+    now: () => t,
+  });
+  await desk.refresh();
+  assert.equal(desk.rateFor('XLM').source, 'oracle');
+  assert.equal(desk.rateFor('XLM').rate, 0.2);
+
+  const broken = createRateDesk({
+    fallback: { XLM: 0.35 },
+    oracle: async () => {
+      throw new Error('rpc down');
+    },
+    fetchImpl: feedOk('0.5'),
+    now: () => t,
+  });
+  await broken.refresh();
+  assert.equal(broken.rateFor('XLM').source, 'feed');
+  assert.equal(broken.rateFor('XLM').rate, 0.5);
+});
+
+test('a bad oracle answer is not believed', async () => {
+  let t = 1_000_000;
+  const desk = createRateDesk({
+    fallback: { XLM: 0.35 },
+    oracle: async () => ({ rate: 0 }),
+    fetchImpl: async () => {
+      throw new Error('no web either');
+    },
+    now: () => t,
+  });
+  await desk.refresh();
+  assert.equal(desk.rateFor('XLM').source, 'fallback');
+  assert.equal(desk.rateFor('XLM').rate, 0.35);
+});
+
+// ---- Reflector argument encoding (offline; the read itself is exercised live) --
+import { assetArg, REFLECTOR } from '../src/reflector.js';
+
+test('the Reflector asset argument is the contract-type enum Stellar expects', () => {
+  // The SDK wraps each ScVal: `.value` is the vector (an array), and each element's
+  // `.value` is the raw xdr value that answers sym().
+  const v = assetArg('XLM').value; // the vector, as an array of ScVal wrappers
+  assert.equal(v.length, 2);
+  assert.equal(v[0].value, 'Other'); // a symbol ScVal unwraps to its string
+  assert.equal(v[1].value, 'XLM');
+  // The feed IDs are pinned in the source; a typo here would silently quote nothing.
+  assert.match(REFLECTOR.testnet.cex, /^C[A-Z2-7]{55}$/);
+  assert.equal(REFLECTOR.mainnet.cex, 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN');
+});

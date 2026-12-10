@@ -10,6 +10,7 @@ import { createServer } from '../src/meter.js';
 import { createStellarVerifier } from '../src/stellar-pay.js';
 import { createReceiptLog } from '../src/receipts.js';
 import { createRateDesk } from '../src/rates.js';
+import { readPrice } from '../src/reflector.js';
 
 const PORT = Number(process.env.PORT || 8791);
 const RECEIPT_LOG = process.env.RECEIPT_LOG || 'receipts.jsonl';
@@ -46,6 +47,7 @@ if (demoIssuer) {
 const rateDesk = createRateDesk({
   fallback: { XLM: Number(process.env.XLM_USD || 0.35), TUSDC: 1 },
   symbols: ['XLM'],
+  oracle: (symbol) => readPrice({ symbol, network: process.env.STELLAR_NETWORK || 'testnet' }),
 });
 await rateDesk.refresh();
 setInterval(() => rateDesk.refresh().catch(() => {}), 60_000).unref();

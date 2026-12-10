@@ -24,9 +24,11 @@ Three things follow, and they are the point of this repo:
    hash. No receipt database is trusted — the chain is asked.
 2. **One price, any dollar.** The quote is a *menu*: the same USD list price in XLM, USDC,
    EURC, or a test token. The buyer pays in the asset it holds, and the verifier pins code
-   **and** issuer, so a token that merely calls itself USDC is refused. XLM is priced from a
-   live feed (Coinbase spot, cached 60 s) with a static rate as the floor, and `/health` says
-   whether a quote came from the feed or the fallback.
+   **and** issuer, so a token that merely calls itself USDC is refused. XLM's dollar price is
+   read from **Reflector's on-chain SEP-40 oracle** (a read-only Soroban simulation, no key, no
+   fee) with Coinbase spot as the second source and a static rate as the floor. `/health` says
+   which source a quote came from (`oracle` / `feed` / `fallback`) and how old it is, so nobody
+   has to guess whether a price was live.
 3. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
    and the dashboard are computed from it, and `npm run audit` re-reads every line from
    Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
@@ -77,7 +79,7 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 37 tests, no network
+npm test              # 40 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
@@ -144,7 +146,7 @@ On-chain references:
 
 ## Tests
 
-`npm test` runs 37 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 40 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -173,7 +175,8 @@ history with dates; nothing here is backdated.
 ```
 src/stellar-pay.js     amounts, asset matching, the Horizon verifier
 src/assets.js          issuer-pinned asset registry, USD desk, stroop arithmetic
-src/rates.js           XLM/USD from a public feed with a labelled static fallback
+src/rates.js           USD rates: on-chain oracle, then public feed, then a labelled fallback
+src/reflector.js       reads XLM/USD from Reflector's SEP-40 contract by simulation
 src/meter.js           HTTP 402 server, quote menu, receipt store, /stats, dashboard
 src/receipts.js        append-only JSONL receipt log + aggregates
 src/dashboard.js       the HTML page (no framework, no build step)
@@ -183,7 +186,7 @@ scripts/make-accounts.js     create/persist the demo's testnet accounts
 scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
-test/                  37 offline tests
+test/                  40 offline tests
 ```
 
 ## Status — what is and is not finished
@@ -204,8 +207,8 @@ Not finished, and not claimed:
 - only classic `payment` operations are verified; Soroban token transfers and contract calls
   are not.
 - there is no facilitator endpoint yet: the buyer talks to the meter directly.
-- XLM's USD rate comes from Coinbase's public spot endpoint (a centralised feed), not from
-  an on-chain oracle; Reflector/SEP-40 is the intended replacement.
+- the oracle read is a single contract call on the testnet feed; there is no caching of the
+  oracle value beyond the 60 s desk cache and no check against a second oracle.
 - prices other than XLM (USDC, EURC, TUSDC) are treated as dollars at par, which is right for
   a stablecoin to within the peg and wrong for EURC on a big move.
 
@@ -213,7 +216,8 @@ Not finished, and not claimed:
 
 1. `POST /facilitator/verify` and `/settle`, so any x402 client library can use this server
    without knowing Stellar.
-2. Quote from a Reflector (SEP-40) on-chain oracle instead of the Coinbase spot feed.
+2. Cross-check the Reflector quote against a second oracle (RedStone/Pyth) and refuse to quote
+   when they disagree by more than a threshold.
 3. A Soroban contract that meters calls and splits revenue, so usage accounting is on-chain.
 4. Swap the in-memory stores for Redis with the same interface.
 5. A real data feed behind the meter.

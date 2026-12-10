@@ -9,7 +9,13 @@
 // the age of the value reported. `/health` shows which one is in use, so a
 // buyer can see whether it is being quoted off a live rate or a fallback.
 //
-// The feed is pluggable (`fetchImpl`) so the tests never touch the network.
+// Two sources, in order: an on-chain oracle (Reflector, SEP-40) and a public spot
+// feed. The oracle wins because it is the price a Stellar contract would see, and
+// because a meter that quotes from the same oracle its buyers can read is a meter
+// whose price can be checked by anyone. The static fallback is the floor.
+//
+// Both sources are pluggable (`oracle`, `fetchImpl`) so the tests never touch the
+// network.
 
 const DEFAULT_TTL_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 2500;
@@ -43,6 +49,7 @@ async function coinbaseSpot(symbol, fetchImpl, timeoutMs) {
 export function createRateDesk({
   fallback = {},
   symbols = ['XLM'],
+  oracle = null,
   fetchImpl = globalThis.fetch,
   ttlMs = DEFAULT_TTL_MS,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -58,6 +65,24 @@ export function createRateDesk({
         const current = cache.get(symbol);
         if (fresh(current)) continue;
         try {
+          if (oracle) {
+            const quoted = await oracle(symbol); // { rate, timestamp?, contractId? }
+            const rate = Number(quoted?.rate);
+            if (!Number.isFinite(rate) || rate <= 0) throw new Error('oracle: bad rate');
+            cache.set(symbol, {
+              rate,
+              at: now(),
+              source: 'oracle',
+              oracleAt: quoted.timestamp ?? null,
+              contractId: quoted.contractId ?? null,
+            });
+            continue;
+          }
+          throw new Error('no oracle');
+        } catch {
+          // fall through to the HTTP feed
+        }
+        try {
           const rate = await coinbaseSpot(symbol, fetchImpl, timeoutMs);
           cache.set(symbol, { rate, at: now(), source: 'feed' });
         } catch {
@@ -72,7 +97,13 @@ export function createRateDesk({
     rateFor(symbol) {
       const entry = cache.get(symbol);
       if (entry && Number.isFinite(entry.rate)) {
-        return { rate: entry.rate, source: entry.source, ageSeconds: Math.round((now() - entry.at) / 1000) };
+        return {
+          rate: entry.rate,
+          source: entry.source,
+          ageSeconds: Math.round((now() - entry.at) / 1000),
+          oracleAt: entry.oracleAt ?? undefined,
+          contractId: entry.contractId ?? undefined,
+        };
       }
       const rate = fallback[symbol];
       return { rate, source: 'fallback', ageSeconds: null };
