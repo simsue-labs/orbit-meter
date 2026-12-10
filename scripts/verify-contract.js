@@ -23,8 +23,12 @@ import {
 
 const RPC_URL = process.env.SOROBAN_RPC || 'https://soroban-testnet.stellar.org';
 const server = new rpc.Server(RPC_URL);
-const contractId =
-  process.argv[2] || process.env.RECEIPT_CONTRACT || fs.readFileSync('.keys/receipt_contract.id', 'utf8').trim();
+// Prefer the v3 book when it is the one deployed: `record` still exists there, and
+// the quote registry is exercised by `npm run quote:anchor` and `npm run quotes`.
+const defaultId = fs.existsSync('.keys/receipt_contract_v3.id')
+  ? fs.readFileSync('.keys/receipt_contract_v3.id', 'utf8').trim()
+  : fs.readFileSync('.keys/receipt_contract.id', 'utf8').trim();
+const contractId = process.argv[2] || process.env.RECEIPT_CONTRACT || defaultId;
 const merchant = Keypair.fromSecret(fs.readFileSync('.keys/merchant.secret', 'utf8').trim());
 const contract = new Contract(contractId);
 const RESOURCE = process.env.RESOURCE || 'verify_probe';
