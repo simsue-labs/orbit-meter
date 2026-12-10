@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-10T19:15:26.547Z",
+  "generatedAt": "2026-12-10T19:41:12.355Z",
   "rpc": "https://soroban-testnet.stellar.org",
-  "latestLedger": 6181294,
+  "latestLedger": 6181604,
   "pagesScanned": 1,
   "merchants": [
     {
@@ -18,48 +18,34 @@
     }
   ],
   "network": {
-    "generatedAt": "2026-12-10T19:15:26.547Z",
+    "generatedAt": "2026-12-10T19:41:12.355Z",
     "merchants": [
       {
         "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
         "label": "SIMSUE Labs (quote book v3)",
-        "calls": 5,
+        "calls": 10,
         "totalByAsset": {
-          "native": "26778524",
-          "tusdc": "5000000"
+          "native": "43593758",
+          "tusdc": "10000000"
         },
         "payers": 2,
         "resources": [
           {
             "resource": "_v1_market_BTC",
-            "calls": 3,
+            "calls": 5,
             "totalByAsset": {
-              "native": "26778524"
+              "native": "43593658"
             },
             "payers": 2
           },
           {
             "resource": "_v1_deep_BTC",
-            "calls": 2,
+            "calls": 4,
             "totalByAsset": {
-              "tusdc": "5000000"
+              "tusdc": "10000000"
             },
             "payers": 1
-          }
-        ],
-        "firstLedger": 6180878,
-        "lastLedger": 6180989,
-        "lastClosedAt": "2026-12-10T18:50:16Z"
-      },
-      {
-        "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
-        "label": "Orbit Meter (testnet)",
-        "calls": 1,
-        "totalByAsset": {
-          "native": "100"
-        },
-        "payers": 1,
-        "resources": [
+          },
           {
             "resource": "verify_probe",
             "calls": 1,
@@ -69,18 +55,18 @@
             "payers": 1
           }
         ],
-        "firstLedger": 6180543,
-        "lastLedger": 6180543,
-        "lastClosedAt": "2026-12-10T18:12:46Z"
+        "firstLedger": 6180878,
+        "lastLedger": 6181553,
+        "lastClosedAt": "2026-12-10T19:37:16Z"
       }
     ],
     "totals": {
-      "merchants": 2,
-      "calls": 6,
+      "merchants": 1,
+      "calls": 10,
       "distinctPayers": 2,
       "byAsset": {
-        "native": "26778624",
-        "tusdc": "5000000"
+        "native": "43593758",
+        "tusdc": "10000000"
       },
       "resources": 3
     }
@@ -89,32 +75,21 @@
     "merchants": [
       {
         "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
-        "opened": 61,
-        "settled": 5,
+        "opened": 98,
+        "settled": 9,
         "firstLedger": 6180874,
-        "lastLedger": 6181003,
+        "lastLedger": 6181567,
         "label": "SIMSUE Labs (quote book v3)",
-        "unpaid": 56
+        "unpaid": 89
       }
     ],
     "totals": {
-      "committed": 61,
-      "settled": 5,
-      "unpaid": 56
+      "committed": 98,
+      "settled": 9,
+      "unpaid": 89
     }
   },
   "records": [
-    {
-      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
-      "resource": "verify_probe",
-      "asset": "native",
-      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
-      "amount": "100",
-      "ledger": 6180543,
-      "closedAt": "2026-12-10T18:12:46Z",
-      "txHash": "c15a76800f7c24a3c6245ea24832996d3c4d08c092bec9ad7794136cda633f5f",
-      "eventId": "0026545230056570880-0000000000"
-    },
     {
       "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
       "resource": "_v1_market_BTC",
@@ -169,6 +144,61 @@
       "closedAt": "2026-12-10T18:50:16Z",
       "txHash": "54b217c9156864575c77bf5c13e166250547e865ec7464062f9794e9a4a87a99",
       "eventId": "0026547162791882752-0000000000"
+    },
+    {
+      "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
+      "resource": "verify_probe",
+      "asset": "native",
+      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
+      "amount": "100",
+      "ledger": 6181370,
+      "closedAt": "2026-12-10T19:21:41Z",
+      "txHash": "e81e2d84e22fca5596270d75aa29b06a8f426926054664290ea03658eead8751",
+      "eventId": "0026548781994569728-0000000000"
+    },
+    {
+      "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
+      "resource": "_v1_market_BTC",
+      "asset": "native",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "8419848",
+      "ledger": 6181379,
+      "closedAt": "2026-12-10T19:22:46Z",
+      "txHash": "dfd9fc24f84584e22dc1e49d1cb5c27f7233d3feedd835f38ff610a1a73eac56",
+      "eventId": "0026548837829099520-0000000000"
+    },
+    {
+      "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
+      "resource": "_v1_deep_BTC",
+      "asset": "tusdc",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "2500000",
+      "ledger": 6181388,
+      "closedAt": "2026-12-10T19:23:31Z",
+      "txHash": "0accf275edc721abe25af54b0e8bbc91d57b0450370940649b0212b4ac498d8b",
+      "eventId": "0026548876483805184-0000000000"
+    },
+    {
+      "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
+      "resource": "_v1_market_BTC",
+      "asset": "native",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "8395286",
+      "ledger": 6181544,
+      "closedAt": "2026-12-10T19:36:31Z",
+      "txHash": "d431a33f6c83beaaf1cf5be0f43d272bdba18720e5c5ab6037ebbac4ae02a5cd",
+      "eventId": "0026549546498719744-0000000000"
+    },
+    {
+      "contractId": "CBTI2CBP2O4RJMXMOXNI63SQF2SBZUMGYB65QUMCQNZR7U7WS5MOQWB5",
+      "resource": "_v1_deep_BTC",
+      "asset": "tusdc",
+      "payer": "GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET",
+      "amount": "2500000",
+      "ledger": 6181553,
+      "closedAt": "2026-12-10T19:37:16Z",
+      "txHash": "b03fc634cea4c5c7a8fec245a8d70f9f485d170a1f1a2b1f983ce8c32fa2ee1a",
+      "eventId": "0026549585153409024-0000000000"
     }
   ]
 }
