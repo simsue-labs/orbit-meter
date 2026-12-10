@@ -23,7 +23,8 @@ video is rebuilt from stills and a script by `demo/build_video.py` (no screen re
 it can be regenerated after any change.
 
 **In a hurry?** [`JUDGES.md`](JUDGES.md) maps each of the four judging questions to the file,
-command or transaction hash that answers it.
+command or transaction hash that answers it. [`WHY_QUOTES.md`](WHY_QUOTES.md) is the one-page
+comparison: what the plain x402 flow leaves to the seller, and what a committed price fixes.
 
 ### Verify it in about 60 seconds, from a clean clone
 

@@ -1,5 +1,7 @@
 # For judges — where each claim lives
 
+One page, if you read nothing else: [`WHY_QUOTES.md`](WHY_QUOTES.md) — the plain x402 flow next to a committed price, row by row.
+
 Four questions, 100 points. Below is the shortest path to check each one, so nothing here has
 to be taken on trust. Every link is public and every number is reproducible offline.
 
