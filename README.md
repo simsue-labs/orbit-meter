@@ -359,9 +359,41 @@ REPLAY   http 402 receipt_already_spent
 The first attempt shows the finality rule doing its job: one ledger deep is refused as retryable,
 the buyer waits, and the same payment then settles — never served early, never burned.
 
+### A shop that is one HTML file: the facilitator over CORS
+
+`examples/static-shop/` is the extreme version of the same idea. The shop is a single HTML file on
+static hosting — no backend, no build, no secret it could keep. Because the page and the facilitator
+are different origins, every call it makes is cross-origin, so the facilitator answers the browser's
+preflight and returns `access-control-allow-origin` (a merchant can narrow it to its own origin, or
+turn it off). The page buys an item like this: ask for a quote, pay the memo with any wallet, press
+verify as often as it likes, settle once.
+
+Real run, `npm run example:static-shop` (testnet, 2026-12-11 02:50 KST) — the headless twin of the page,
+including the preflight it must survive:
+
+```
+facilitator  http://127.0.0.1:8797
+page         http://127.0.0.1:8798   (static hosting; no shop server)
+PREFLIGHT  http 204  allow-origin *
+QUOTE      0.1428572 native  memo 1579b94dac8aca6d  (cors *)
+PAY        b194440229a16ac1…
+VERIFY 1   valid=true  payer GDDQ5H6W… ledger 6180169
+VERIFY 2   valid=true  (checking did not spend it)
+SETTLE     success=true  0.1428572 XLM ledger 6180169
+SETTLE ×2  success=false  receipt_already_spent
+```
+
+- settlement of an item bought by a page with no server: <https://stellar.expert/explorer/testnet/tx/b194440229a16ac1a68f6575a5b5b1e567ddab977806d80af3a6b11535f5e547>
+
+What is honest about this one: the paid body is embedded in the HTML, so the page demonstrates a
+*checkout* without a server, not confidentiality — a file that ships its content cannot hide it. The
+money path is real (quote, memo binding, chain check, one settlement), and a shop that must keep its
+goods secret serves them from something that can check the receipt, which is what
+`examples/merchant-without-horizon/` is.
+
 ## Tests
 
-`npm test` runs 87 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 93 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -380,7 +412,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 87/87 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 93/93 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
@@ -417,7 +449,8 @@ scripts/index-network.js    build the public network tracker from chain events
 scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-merchant index)
 scripts/facilitator-demo.js  live testnet proof of verify + settle (quote-bound and stateless)
 examples/merchant-without-horizon/  a shop with no Stellar code, settling through the facilitator
-test/                  87 offline tests
+examples/static-shop/  a shop that is one HTML file, buying over CORS (and its headless twin)
+test/                  93 offline tests
 ```
 
 ## What was built during the submission window

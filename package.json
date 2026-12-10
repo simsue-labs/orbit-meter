@@ -18,7 +18,8 @@
     "network": "node scripts/index-network.js",
     "merchant:b": "node scripts/seed-second-merchant.js",
     "facilitator": "node scripts/facilitator-demo.js",
-    "example:merchant": "node examples/merchant-without-horizon/run.js"
+    "example:merchant": "node examples/merchant-without-horizon/run.js",
+    "example:static-shop": "node examples/static-shop/run.js"
   },
   "keywords": [
     "stellar",

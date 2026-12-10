@@ -263,6 +263,12 @@ export function createServer({
   receiptLog = null,
   networkView = null,
   facilitator = null,
+  // Which pages may call the facilitator from a browser. A shop that is a
+  // static HTML file has no server to proxy its calls, so the facilitator is
+  // the thing its page talks to directly. Nothing here is authenticated and
+  // nothing is custodied: a wide origin list does not widen who can be paid,
+  // only who can ask. Tighten it with an origin array when a merchant wants to.
+  facilitatorCors = ['*'],
   network = NETWORK_PASSPHRASE,
   explorerBase = 'https://stellar.expert/explorer/testnet/tx',
   log = (line) => console.log(line),
@@ -314,6 +320,38 @@ export function createServer({
       res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'content-length': Buffer.byteLength(html) });
       res.end(html);
     };
+    // CORS for the facilitator surface (and /health). Preflight is answered
+    // here, before any route, because the browser sends it without a body.
+    const allowedOrigins = Array.isArray(facilitatorCors)
+      ? facilitatorCors
+      : facilitatorCors
+        ? [facilitatorCors]
+        : [];
+    const corsFor = (request) => {
+      const origin = request.headers.origin;
+      const allow = allowedOrigins.includes('*')
+        ? '*'
+        : origin && allowedOrigins.includes(origin)
+          ? origin
+          : null;
+      if (!allow) return {};
+      return {
+        'access-control-allow-origin': allow,
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'content-type, x-payment, payment-required',
+        'access-control-expose-headers': 'payment-required, payment-response',
+        'access-control-max-age': '600',
+        vary: 'Origin',
+      };
+    };
+
+    if (req.method === 'OPTIONS' && (url.pathname.startsWith('/facilitator/') || url.pathname === '/health')) {
+      const cors = corsFor(req);
+      const allowed = Boolean(cors['access-control-allow-origin']);
+      res.writeHead(allowed ? 204 : 403, cors);
+      return res.end();
+    }
+
     const readJson = async (limit = 64 * 1024) => {
       const chunks = [];
       let size = 0;
@@ -338,13 +376,13 @@ export function createServer({
         accepts: optionsFor('market').map((o) => ({ asset: assetLabel(o.asset), amount: o.amount })),
         rates: rateDesk ? rateDesk.rates() : undefined,
         facilitator: { supported: '/facilitator/supported', quote: '/facilitator/quote', verify: '/facilitator/verify', settle: '/facilitator/settle' },
-      });
+      }, corsFor(req));
     }
 
     // The facilitator surface: another merchant can verify and settle Stellar
     // payments here without running Horizon logic of its own.
     if (url.pathname === '/facilitator/supported') {
-      return send(200, fac.supported());
+      return send(200, fac.supported(), corsFor(req));
     }
 
     if (url.pathname === '/facilitator/verify' || url.pathname === '/facilitator/settle' || url.pathname === '/facilitator/quote') {
@@ -362,7 +400,7 @@ export function createServer({
         : url.pathname.endsWith('/settle')
           ? await fac.settle(body)
           : fac.quote(body);
-      return send(out.ok === false ? 400 : 200, out.ok === false ? { error: out.reason } : out);
+      return send(out.ok === false ? 400 : 200, out.ok === false ? { error: out.reason } : out, corsFor(req));
     }
 
     if (url.pathname === '/stats') {

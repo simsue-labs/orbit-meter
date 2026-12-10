@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Static shop — a paywall with no server behind it</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #3b82f6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 20px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 24px; opacity: .75; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .item { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .item h2 { font-size: 16px; margin: 0; }
+  .price { font-variant-numeric: tabular-nums; opacity: .8; }
+  .locked { border: 1px dashed var(--line); border-radius: 8px; padding: 12px; font-size: 13px; opacity: .55; }
+  .unlocked { border: 1px solid var(--accent); border-radius: 8px; padding: 12px; font-size: 13px; white-space: pre-wrap; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: inherit; border-color: var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; width: 100%; }
+  code, pre { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: #8881; border-radius: 8px; padding: 12px; overflow: auto; margin: 0; }
+  .terms { display: none; gap: 10px; flex-direction: column; border-top: 1px solid var(--line); padding-top: 12px; }
+  .terms.open { display: flex; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 0 0 auto; }
+  .row input { flex: 1 1 auto; }
+  #log { margin-top: 28px; }
+  .muted { opacity: .65; font-size: 13px; }
+  .ok { color: #16a34a; }
+  .bad { color: #dc2626; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Static shop</h1>
+  <p class="lead">
+    This page is one HTML file with no server of its own. It borrows the facilitator for the two things a
+    shop cannot do in a browser — quote a price and decide whether a Stellar payment is final — and settles
+    the payment exactly once.
+  </p>
+
+  <div class="grid" id="items"></div>
+
+  <section id="log">
+    <h2 style="font-size:15px">What the page did</h2>
+    <pre id="events">waiting.</pre>
+  </section>
+
+  <p class="muted" style="margin-top:24px">
+    The paid body is embedded in this file, so unlocking it here is a checkout demonstration, not a
+    confidentiality boundary: a file that ships its content cannot hide it. What is real is the money path —
+    the quote, the memo binding, the on-chain check, and the one-settlement rule. See
+    <code>examples/static-shop/README.md</code>.
+  </p>
+</main>
+
+<script>
+// ---- the merchant's whole configuration: a payee and a price list ------------
+// Point FACILITATOR at the running facilitator (npm run facilitator) and PAY_TO at
+// the merchant's Stellar account. Nothing else is configurable, and nothing here
+// is a secret: a static shop has nowhere to keep one.
+const FACILITATOR = new URLSearchParams(location.search).get('facilitator') || 'http://127.0.0.1:8792';
+const PAY_TO = new URLSearchParams(location.search).get('payTo')
+  || 'GAON7J6VGGYDZAT2LRGY6JNZSPH5CY2KTRAMTQN4HGQL4KPWLD7ZSM2I';
+
+const ITEMS = [
+  {
+    id: 'btc-24h',
+    title: 'BTC — 24h summary',
+    usd: 0.05,
+    resource: 'https://static-shop.example/btc-24h',
+    preview: 'Open/high/low/close, volume and the 10 largest moves of the last day.',
+    body: 'BTC 24h\n  open   64,120.0\n  high   64,980.5\n  low    63,410.0\n  close  64,742.1\n  volume 18,442 BTC\n  largest moves: 06:10 +0.9% · 11:45 -1.1% · 19:02 +0.7%',
+  },
+  {
+    id: 'xlm-fees',
+    title: 'XLM — fee and ledger note',
+    usd: 0.02,
+    resource: 'https://static-shop.example/xlm-fees',
+    preview: 'What the last 200 ledgers actually cost to use, in stroops.',
+    body: 'XLM fees, last 200 ledgers\n  median base fee  100 stroops\n  p95 base fee     100 stroops\n  max surge        1,400 stroops\n  ledgers with >1 op: 41%',
+  },
+];
+
+const events = [];
+function log(line) {
+  events.push(`${new Date().toISOString().slice(11, 19)}  ${line}`);
+  document.getElementById('events').textContent = events.join('\n');
+}
+
+async function http(label, url, body) {
+  const res = await fetch(url, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { parsed = text; }
+  log(`${label}  HTTP ${res.status}  ${res.ok ? 'ok' : (parsed && (parsed.error || parsed.errorReason || parsed.invalidReason)) || ''}`);
+  if (!res.ok && !parsed) throw new Error(`${label}: HTTP ${res.status}`);
+  return { status: res.status, ok: res.ok, body: parsed };
+}
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v; else node.setAttribute(k, v);
+  }
+  for (const child of children) node.append(child);
+  return node;
+}
+
+function renderItem(item) {
+  const card = el('div', { class: 'item', 'data-item': item.id });
+  const locked = el('div', { class: 'locked' }, item.preview);
+  const terms = el('div', { class: 'terms' });
+  const buy = el('button', {}, `Buy for $${item.usd.toFixed(2)}`);
+  const receipt = el('div', { class: 'ok' });
+
+  buy.onclick = async () => {
+    buy.disabled = true;
+    terms.replaceChildren();
+    try {
+      // 1. The shop has no price feed and no chain client: it asks the facilitator
+      //    for a quote and prints exactly what came back.
+      const quote = await http('POST /facilitator/quote', `${FACILITATOR}/facilitator/quote`, {
+        resource: item.resource,
+        usd: item.usd,
+        payTo: PAY_TO,
+        description: item.title,
+      });
+      if (!quote.ok) throw new Error(quote.body.error || 'quote failed');
+      const option = quote.body.accepts[0];
+
+      terms.append(el('pre', {}, JSON.stringify(quote.body.accepts.map((a) => ({
+        asset: a.asset, amount: a.maxAmountRequired, payTo: a.payTo, memo: a.extra.memo,
+      })), null, 2)));
+      terms.append(el('div', { class: 'muted' },
+        `Pay ${option.maxAmountRequired} ${option.asset === 'native' ? 'XLM' : option.asset.split(':')[0]} ` +
+        `to ${option.payTo.slice(0, 10)}… with memo "${option.extra.memo}", then paste the transaction hash.`));
+
+      const hashInput = el('input', { placeholder: '64-hex transaction hash', spellcheck: 'false' });
+      const verify = el('button', { class: 'ghost' }, 'Verify (safe to repeat)');
+      const settle = el('button', {}, 'Settle once & unlock');
+      const verdict = el('div', { class: 'muted' });
+
+      const envelope = () => ({
+        x402Version: 2,
+        paymentPayload: { scheme: 'stellar', network: option.network, payload: { txHash: hashInput.value.trim(), memo: option.extra.memo } },
+        paymentRequirements: option,
+      });
+
+      verify.onclick = async () => {
+        verdict.textContent = 'checking…';
+        const out = await http('POST /facilitator/verify', `${FACILITATOR}/facilitator/verify`, envelope());
+        verdict.className = out.body.isValid ? 'ok' : 'bad';
+        verdict.textContent = out.body.isValid
+          ? `valid — payer ${out.body.payer.slice(0, 8)}…, ${out.body.receipt.amount} ${out.body.receipt.asset}, ledger ${out.body.receipt.ledger}`
+          : `not valid — ${out.body.invalidReason}`;
+        return out.body.isValid;
+      };
+
+      settle.onclick = async () => {
+        settle.disabled = true;
+        const out = await http('POST /facilitator/settle', `${FACILITATOR}/facilitator/settle`, envelope());
+        if (!out.body.success) {
+          const retryable = /^not_enough_confirmations/.test(out.body.errorReason || '');
+          verdict.className = 'bad';
+          verdict.textContent = retryable
+            ? `${out.body.errorReason} — one ledger is still closing; press settle again in a few seconds.`
+            : `refused — ${out.body.errorReason}`;
+          settle.disabled = false;
+          return;
+        }
+        const r = out.body.receipt;
+        receipt.textContent = `settled ${r.amount} ${r.asset} · tx ${r.transaction.slice(0, 12)}… · ledger ${r.ledger} · payer ${r.payer.slice(0, 8)}…`;
+        locked.replaceWith(el('div', { class: 'unlocked' }, item.body));
+        terms.classList.remove('open');
+      };
+
+      terms.append(el('div', { class: 'row' }, hashInput, verify), el('div', { class: 'row' }, settle), verdict);
+      terms.classList.add('open');
+    } catch (err) {
+      terms.append(el('div', { class: 'bad' }, String(err.message || err)));
+      terms.classList.add('open');
+    } finally {
+      buy.disabled = false;
+    }
+  };
+
+  card.append(el('h2', {}, item.title), el('div', { class: 'price' }, `$${item.usd.toFixed(2)} · ${item.resource}`), locked, buy, terms, receipt);
+  return card;
+}
+
+const list = document.getElementById('items');
+for (const item of ITEMS) list.append(renderItem(item));
+log(`shop loaded from ${location.origin}; facilitator is ${FACILITATOR} (a different origin, so every call below is CORS)`);
+</script>
+</body>
+</html>
