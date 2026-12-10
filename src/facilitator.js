@@ -84,6 +84,7 @@ export function createFacilitator({
   receipts,
   quotes = null,
   payee = null,
+  priceFor = null,
   network = NETWORK_PASSPHRASE,
   log = () => {},
 } = {}) {
@@ -139,7 +140,9 @@ export function createFacilitator({
     const binding = quotes ? quotes.peek(String(memo)) : { ok: false, reason: 'unknown_quote' };
     if (binding.ok) {
       if (binding.quote.resource !== resource) return { ok: false, reason: 'memo_bound_to_other_resource' };
-      if (payee && payTo !== payee) return { ok: false, reason: 'pay_to_not_this_merchant' };
+      // A quote issued for another merchant's address belongs to that merchant.
+      const boundPayee = binding.quote.payTo || payee;
+      if (boundPayee && payTo !== boundPayee) return { ok: false, reason: 'pay_to_not_this_merchant' };
       const picked = matchOption(binding.quote.options, payload.asset ?? req.asset);
       if (!picked.ok) return { ok: false, reason: picked.reason };
       const verifyArgs = picked.option
@@ -213,5 +216,48 @@ export function createFacilitator({
     return { success: true, transaction: terms.txHash, network, payer: receipt.payer, receipt };
   }
 
-  return { supported, verify, settle, readTerms };
+  // A merchant that does not even want to price its own item: it sends a USD
+  // price and its payee, and gets back the 402 body it should hand out. The
+  // memo is ours, so the price behind it cannot be argued with later.
+  function quote(body) {
+    if (!quotes || !priceFor) return { ok: false, reason: 'quoting_not_configured' };
+    const { resource, usd, payTo, description, ttlSeconds } = body || {};
+    if (typeof resource !== 'string' || !resource || resource.length > 256) return { ok: false, reason: 'missing_resource' };
+    if (!isPublicKey(payTo)) return { ok: false, reason: 'invalid_pay_to' };
+    const amount = Number(usd);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000) return { ok: false, reason: 'invalid_usd' };
+    if (description != null && String(description).length > 200) return { ok: false, reason: 'description_too_long' };
+
+    let options;
+    try {
+      options = priceFor(amount);
+    } catch (err) {
+      return { ok: false, reason: `cannot_price:${err.message}` };
+    }
+    if (!options || !options.length) return { ok: false, reason: 'no_asset_has_a_rate' };
+
+    const memo = quotes.issue({ resource, options, payTo });
+    const issued = quotes.peek(memo);
+    const expiresAt = new Date(issued.ok ? issued.quote.expiresAt : Date.now()).toISOString();
+    return {
+      ok: true,
+      x402Version: FACILITATOR_VERSION,
+      quoteId: memo,
+      expiresAt,
+      accepts: options.map(({ asset, amount: priceInAsset, usd: value }) => ({
+        scheme: 'stellar',
+        network,
+        maxAmountRequired: priceInAsset,
+        resource,
+        description: description || 'Paid resource',
+        mimeType: 'application/json',
+        payTo,
+        maxTimeoutSeconds: ttlSeconds ? Number(ttlSeconds) : 300,
+        asset: asset.type === 'native' ? 'native' : `${asset.code}:${asset.issuer}`,
+        extra: { memo, memoType: 'text', usd: value ?? amount },
+      })),
+    };
+  }
+
+  return { supported, verify, settle, quote, readTerms };
 }

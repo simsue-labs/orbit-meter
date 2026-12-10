@@ -133,9 +133,35 @@ const main = async () => {
     console.log(`EXTERNAL isValid=${extVerified.isValid} success=${extSettled.success} ${extSettled.transaction?.slice(0, 16)}…`);
     console.log(`         resource ${extSettled.receipt?.resource} amount ${extSettled.receipt?.amount} ${extSettled.receipt?.asset}`);
 
+    // 3) a merchant that does not even price its own item: ask us for the quote
+    const quotedRes = await fetch(`${base}/facilitator/quote`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resource: 'https://chart-shop.example/chart/SOL', usd: 0.05, payTo: payee }),
+    });
+    const quoted = await quotedRes.json();
+    const qTerm = quoted.accepts[0];
+    console.log(`QUOTE    ${qTerm.maxAmountRequired} ${qTerm.asset} for $0.05  memo ${quoted.quoteId}  expires ${quoted.expiresAt}`);
+    const tx3 = await pay(payer, qTerm.payTo, qTerm.maxAmountRequired, qTerm.extra.memo);
+    const qSettled = await call(`${base}/facilitator/settle`, {
+      x402Version: 2,
+      paymentPayload: { scheme: 'stellar', network: NETWORK_PASSPHRASE, payload: { txHash: tx3, memo: quoted.quoteId } },
+      paymentRequirements: {
+        scheme: 'stellar',
+        network: NETWORK_PASSPHRASE,
+        resource: qTerm.resource,
+        payTo: qTerm.payTo,
+        maxAmountRequired: qTerm.maxAmountRequired,
+        asset: qTerm.asset,
+        extra: { memo: quoted.quoteId },
+      },
+    });
+    console.log(`QUOTED   success=${qSettled.success} ${qSettled.transaction?.slice(0, 16)}… amount ${qSettled.receipt?.amount} ${qSettled.receipt?.asset}`);
+
     console.log('');
     console.log(`tx quote-bound https://stellar.expert/explorer/testnet/tx/${tx1}`);
     console.log(`tx stateless   https://stellar.expert/explorer/testnet/tx/${tx2}`);
+    console.log(`tx quoted      https://stellar.expert/explorer/testnet/tx/${tx3}`);
   } finally {
     await new Promise((r) => server.close(r));
   }

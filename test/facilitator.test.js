@@ -207,6 +207,88 @@ test('bad terms are answered before the chain is asked anything', async () => {
   assert.equal(verifier.calls.length, 0);
 });
 
+test('a merchant can ask the facilitator to price its item and hand out the 402', async () => {
+  const verifier = fakeVerifier();
+  const quotes = createQuoteStore();
+  const priceFor = (usd) => [
+    { asset: XLM, amount: '0.2857143', priceStroops: 2_857_143n, usd },
+    { asset: TUSDC, amount: '0.1000000', priceStroops: 1_000_000n, usd },
+  ];
+  const fac = createFacilitator({
+    verifier,
+    receipts: createReceiptStore(),
+    quotes,
+    payee: PAYEE,
+    priceFor,
+    log: () => {},
+  });
+
+  const quoted = fac.quote({ resource: 'https://other-shop.example/chart/ETH', usd: 0.1, payTo: OTHER_MERCHANT });
+  assert.equal(quoted.ok, true);
+  assert.equal(quoted.accepts.length, 2);
+  assert.equal(quoted.accepts[0].payTo, OTHER_MERCHANT);
+  assert.equal(quoted.accepts[1].asset, `TUSDC:${TUSDC.issuer}`);
+  assert.equal(quoted.accepts[0].extra.memo, quoted.quoteId);
+  assert.ok(Date.parse(quoted.expiresAt) > Date.now());
+
+  // The merchant hands that body out; the buyer pays the merchant's own address,
+  // and the quote — issued for that merchant — settles against it.
+  const body = {
+    x402Version: 2,
+    paymentPayload: { scheme: 'stellar', network: NETWORK_PASSPHRASE, payload: { txHash: TX2, memo: quoted.quoteId } },
+    paymentRequirements: {
+      scheme: 'stellar',
+      network: NETWORK_PASSPHRASE,
+      resource: 'https://other-shop.example/chart/ETH',
+      payTo: OTHER_MERCHANT,
+      maxAmountRequired: '9.9', // ignored: the quote's menu decides
+      asset: 'native',
+      extra: { memo: quoted.quoteId },
+    },
+  };
+  const out = await fac.settle(body);
+  assert.equal(out.success, true);
+  // Named native -> the XLM leg of the menu is the one checked.
+  assert.equal(verifier.calls[0].priceStroops, 2_857_143n);
+
+  // A quote issued for that merchant cannot be settled to a different payee.
+  const stolen = fac.quote({ resource: '/other', usd: 0.1, payTo: OTHER_MERCHANT });
+  const hijack = {
+    x402Version: 2,
+    paymentPayload: { scheme: 'stellar', network: NETWORK_PASSPHRASE, payload: { txHash: TX, memo: stolen.quoteId } },
+    paymentRequirements: {
+      scheme: 'stellar',
+      network: NETWORK_PASSPHRASE,
+      resource: '/other',
+      payTo: PAYEE,
+      maxAmountRequired: '9.9',
+      asset: 'native',
+      extra: { memo: stolen.quoteId },
+    },
+  };
+  assert.equal((await fac.verify(hijack)).invalidReason, 'pay_to_not_this_merchant');
+});
+
+test('a quote request with bad terms is refused, and so is quoting when no price feed is wired', () => {
+  const fac = createFacilitator({ verifier: fakeVerifier(), receipts: createReceiptStore(), quotes: createQuoteStore(), log: () => {} });
+  assert.equal(fac.quote({ resource: '/x', usd: 0.1, payTo: OTHER_MERCHANT }).reason, 'quoting_not_configured');
+
+  const priced = createFacilitator({
+    verifier: fakeVerifier(),
+    receipts: createReceiptStore(),
+    quotes: createQuoteStore(),
+    priceFor: () => [{ asset: XLM, amount: '1.0000000', priceStroops: 10_000_000n }],
+  });
+  assert.equal(priced.quote({ usd: 0.1, payTo: OTHER_MERCHANT }).reason, 'missing_resource');
+  assert.equal(priced.quote({ resource: '/x', payTo: 'nope', usd: 0.1 }).reason, 'invalid_pay_to');
+  assert.equal(priced.quote({ resource: '/x', payTo: OTHER_MERCHANT, usd: 0 }).reason, 'invalid_usd');
+  assert.equal(priced.quote({ resource: '/x', payTo: OTHER_MERCHANT, usd: 5000 }).reason, 'invalid_usd');
+  assert.equal(
+    priced.quote({ resource: '/x', payTo: OTHER_MERCHANT, usd: 0.1, description: 'd'.repeat(201) }).reason,
+    'description_too_long',
+  );
+});
+
 test('the meter serves the facilitator endpoints over HTTP', async () => {
   const verifier = fakeVerifier();
   const server = createServer({ payee: PAYEE, verifier, log: () => {} });
@@ -233,6 +315,24 @@ test('the meter serves the facilitator endpoints over HTTP', async () => {
     const badJson = await fetch(`${base}/facilitator/settle`, { method: 'POST', body: '{oops' });
     assert.equal(badJson.status, 400);
     assert.equal((await badJson.json()).error, 'invalid_json');
+
+    const quoted = await fetch(`${base}/facilitator/quote`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resource: '/chart/ETH', usd: 0.1, payTo: OTHER_MERCHANT }),
+    });
+    assert.equal(quoted.status, 200);
+    const qb = await quoted.json();
+    assert.equal(qb.accepts[0].payTo, OTHER_MERCHANT);
+    assert.ok(qb.quoteId);
+
+    const badQuote = await fetch(`${base}/facilitator/quote`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ usd: 0.1, payTo: OTHER_MERCHANT }),
+    });
+    assert.equal(badQuote.status, 400);
+    assert.equal((await badQuote.json()).error, 'missing_resource');
   } finally {
     await new Promise((r) => server.close(r));
   }

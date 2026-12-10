@@ -32,13 +32,13 @@ export function createQuoteStore({ ttlMs = QUOTE_TTL_MS, max = 10000, now = () =
     quotes,
     // Accepts the menu form ({ options: [{asset, amount, usd}] }) and the older
     // single-asset form ({ asset, priceStroops }) so existing callers keep working.
-    issue({ resource, options, asset, priceStroops, usd = null }) {
+    issue({ resource, options, asset, priceStroops, usd = null, payTo = null }) {
       sweep();
       const memo = crypto.randomBytes(8).toString('hex'); // Stellar text memo limit is 28 bytes
       const priced = options
         ? options.map((o) => ({ ...o, priceStroops: o.priceStroops ?? toStroops(o.amount) }))
         : [{ asset, priceStroops, amount: fromStroops(priceStroops), usd }];
-      quotes.set(memo, { resource, options: priced, expiresAt: now() + ttlMs, used: false });
+      quotes.set(memo, { resource, options: priced, expiresAt: now() + ttlMs, used: false, payTo });
       return memo;
     },
     // peek() answers "may this memo still pay this quote?" without spending it:
@@ -271,15 +271,14 @@ export function createServer({
   if (!payee) throw new Error('payee is required');
   if (!verifier) throw new Error('verifier is required');
   const multi = Array.isArray(offers) && offers.length > 0;
-  // The same verifier and spent-book that guard this meter also back the
-  // facilitator endpoints, so a payment spent at one of them is spent at both.
-  const fac = facilitator || createFacilitator({ verifier, receipts, quotes, payee, network, log });
 
-  const optionsFor = (tier) => {
+  // A price in USD becomes the menu a merchant can hand out. It is shared by the
+  // meter's own 402 and by POST /facilitator/quote, so a merchant quoting through
+  // the facilitator gets exactly the same rates (and the same dispute rule).
+  const optionsForUsd = (usd) => {
     if (!multi) {
-      return [{ asset, amount: tier === 'deep' ? premiumPrice : price, usd: null }];
+      return [{ asset, amount: price, usd }];
     }
-    const usd = tier === 'deep' ? usdPremiumPrice : usdPrice;
     // A rate desk (live feed) wins over the static offer rate when it has one for
     // that asset; the static rate stays as the floor so a feed outage never
     // turns into "no quote".
@@ -292,6 +291,17 @@ export function createServer({
     );
     return quoteOptions({ usd, assets: offers.map((o) => o.asset), rates });
   };
+
+  const optionsFor = (tier) => {
+    if (!multi) {
+      return [{ asset, amount: tier === 'deep' ? premiumPrice : price, usd: null }];
+    }
+    return optionsForUsd(tier === 'deep' ? usdPremiumPrice : usdPrice);
+  };
+
+  // The same verifier and spent-book that guard this meter also back the
+  // facilitator endpoints, so a payment spent at one of them is spent at both.
+  const fac = facilitator || createFacilitator({ verifier, receipts, quotes, payee, network, priceFor: optionsForUsd, log });
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -327,7 +337,7 @@ export function createServer({
         payee,
         accepts: optionsFor('market').map((o) => ({ asset: assetLabel(o.asset), amount: o.amount })),
         rates: rateDesk ? rateDesk.rates() : undefined,
-        facilitator: { supported: '/facilitator/supported', verify: '/facilitator/verify', settle: '/facilitator/settle' },
+        facilitator: { supported: '/facilitator/supported', quote: '/facilitator/quote', verify: '/facilitator/verify', settle: '/facilitator/settle' },
       });
     }
 
@@ -337,7 +347,7 @@ export function createServer({
       return send(200, fac.supported());
     }
 
-    if (url.pathname === '/facilitator/verify' || url.pathname === '/facilitator/settle') {
+    if (url.pathname === '/facilitator/verify' || url.pathname === '/facilitator/settle' || url.pathname === '/facilitator/quote') {
       if (req.method !== 'POST') {
         return send(405, { error: 'method_not_allowed', allow: 'POST' }, { allow: 'POST' });
       }
@@ -347,8 +357,12 @@ export function createServer({
       } catch (err) {
         return send(400, { error: err.message });
       }
-      const out = url.pathname.endsWith('/verify') ? await fac.verify(body) : await fac.settle(body);
-      return send(200, out);
+      const out = url.pathname.endsWith('/verify')
+        ? await fac.verify(body)
+        : url.pathname.endsWith('/settle')
+          ? await fac.settle(body)
+          : fac.quote(body);
+      return send(out.ok === false ? 400 : 200, out.ok === false ? { error: out.reason } : out);
     }
 
     if (url.pathname === '/stats') {

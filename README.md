@@ -108,7 +108,7 @@ XLM comes from Friendbot for free and the demo token is issued by the demo itsel
 
 ```bash
 npm install
-npm test              # 85 tests, no network
+npm test              # 87 tests, no network
 npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-ignored)
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
@@ -295,6 +295,7 @@ server exposes it as two endpoints, the same shape an x402 client already knows:
 
 ```
 GET  /facilitator/supported   -> the schemes and network this facilitator speaks
+POST /facilitator/quote       -> { accepts, quoteId, expiresAt }      (a 402 body to hand out)
 POST /facilitator/verify      -> { isValid, payer, receipt }        (does not spend the payment)
 POST /facilitator/settle      -> { success, transaction, receipt }  (spends it, exactly once)
 ```
@@ -305,7 +306,6 @@ that consumes — the hash goes into the shared spent-book, so the same payment 
 at this merchant or at any other merchant using the same facilitator.
 
 Two modes, same endpoints:
-
 - **quote-bound** — the memo is one this meter issued, so the amount comes from *our* quote, not
   from the caller. A caller cannot under-price its own invoice (a request that tried
   `maxAmountRequired: 0.0000001` against a `0.2857143 XLM` quote settled against the quote's price).
@@ -313,7 +313,7 @@ Two modes, same endpoints:
   resource and memo. The chain is still the judge; the facilitator only reads it and keeps the
   replay book. This is what makes it useful to someone else's shop.
 
-Live proof, one run on testnet (`npm run facilitator`, 2026-12-11 02:48 KST):
+Live proof, one run on testnet (`npm run facilitator`, 2026-12-11 02:37 KST):
 
 ```
 SUPPORTED stellar on Test SDF Network ; September 2015
@@ -321,13 +321,21 @@ SUPPORTED stellar on Test SDF Network ; September 2015
 VERIFY   isValid=true payer GDDQ5H6W…
 SETTLE   success=true 2a177057af157a34… ledger 6179932
 REPLAY   success=false (receipt_already_spent)
-EXTERNAL isValid=true success=true 28de55fa07ac6fec…
+EXTERNAL isValid=true success=true 0f6194f3600f8eab…
          resource https://chart-shop.example/chart/ETH amount 0.5000000 XLM
+QUOTE    0.1428572 native for $0.05  memo e4e0719478b17d82  expires 2026-12-10T17:37:33.514Z
+QUOTED   success=true 62bf6fb41285b099… amount 0.1428572 XLM
 ```
 
-- quote-bound settlement: <https://stellar.expert/explorer/testnet/tx/2a177057af157a344eecda825f4d24c799ec3e136fc8f2a49cfff4a43f3ecb23>
-- stateless settlement for another merchant's resource: <https://stellar.expert/explorer/testnet/tx/28de55fa07ac6fec209b86fb4cb7badf2381cb1af8c1f41b79debf5a62854914>
+`POST /facilitator/quote` is the third way in: a merchant that does not want to price its own
+item sends `{ resource, usd, payTo }` and gets back the exact 402 body to hand out — the menu is
+priced from the same live rate desk, and the memo behind it is one this facilitator issued, so
+the price cannot be argued with later.
 
+- quote-bound settlement: <https://stellar.expert/explorer/testnet/tx/2a177057af157a344eecda825f4d24c799ec3e136fc8f2a49cfff4a43f3ecb23>
+- stateless settlement for another merchant's resource: <https://stellar.expert/explorer/testnet/tx/0f6194f3600f8eab7d0bbad0206a996b0a033c369cfc7d9888de3d83baea520e>
+  (an earlier run: <https://stellar.expert/explorer/testnet/tx/28de55fa07ac6fec209b86fb4cb7badf2381cb1af8c1f41b79debf5a62854914>)
+- settlement of a quote the facilitator priced ($0.05 → 0.1428572 XLM): <https://stellar.expert/explorer/testnet/tx/62bf6fb41285b099dd69f527a17ad0ab34e82b1ac8a143c2df61599c352f13a3>
 Nothing here custodies funds: on Stellar the payer broadcasts the payment, so "settle" means
 "verify the chain, then mark this payment spent". The facilitator never holds a key.
 
@@ -353,7 +361,7 @@ the buyer waits, and the same payment then settles — never served early, never
 
 ## Tests
 
-`npm test` runs 85 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 87 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -372,7 +380,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 85/85 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 87/87 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
@@ -409,7 +417,7 @@ scripts/index-network.js    build the public network tracker from chain events
 scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-merchant index)
 scripts/facilitator-demo.js  live testnet proof of verify + settle (quote-bound and stateless)
 examples/merchant-without-horizon/  a shop with no Stellar code, settling through the facilitator
-test/                  85 offline tests
+test/                  87 offline tests
 ```
 
 ## What was built during the submission window
