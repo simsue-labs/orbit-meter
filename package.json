@@ -10,7 +10,8 @@
     "assets": "node scripts/setup-demo-assets.js",
     "audit": "node scripts/audit.js",
     "test": "node --test test/*.test.js",
-    "serve": "node scripts/serve.js"
+    "serve": "node scripts/serve.js",
+    "dashboard": "node scripts/export-dashboard.js"
   },
   "keywords": [
     "stellar",

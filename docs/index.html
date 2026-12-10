@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit Meter — GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: #0b1020; color: #e8ecf7; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #8ea0c9; margin: 0 0 24px; font-size: 13px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 12px; margin-bottom: 28px; }
+  .card { background: #141b33; border: 1px solid #23305a; border-radius: 12px; padding: 14px 16px; }
+  .card .k { color: #8ea0c9; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .card .v { font-size: 24px; font-weight: 600; margin-top: 4px; }
+  h2 { font-size: 15px; margin: 28px 0 8px; color: #b9c8ea; text-transform: uppercase; letter-spacing: .06em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #1e2745; }
+  th { color: #8ea0c9; font-weight: 500; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  a { color: #7cc2ff; text-decoration: none; }
+  footer { margin-top: 40px; color: #6d7ea6; font-size: 12px; }
+  .empty { color: #6d7ea6; padding: 12px 0; }
+</style></head>
+<body><main>
+  <h1>Orbit Meter</h1>
+  <p class="sub" style="background:#1c2747;border:1px solid #2b3a68;border-radius:8px;padding:8px 12px;color:#c7d4f2">
+    Static snapshot of a <strong>real Stellar testnet run</strong>: the numbers below were computed from
+    <span class="mono">receipts.jsonl</span>, and <span class="mono">npm run audit</span> re-checked every row
+    against Horizon. Run <span class="mono">npm run demo</span> to make your own.
+  </p>
+  <p class="sub">Pay-per-call data, settled on Stellar · merchant <span class="mono">GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P</span> · Stellar testnet · generated 2026-12-10T15:43:32.517Z</p>
+
+  <div class="cards">
+    <div class="card"><div class="k">Paid calls</div><div class="v">2</div></div>
+    <div class="card"><div class="k">Revenue (USD)</div><div class="v">$0.35</div></div>
+    <div class="card"><div class="k">Unique payers</div><div class="v">1</div></div>
+    <div class="card"><div class="k">Assets accepted</div><div class="v">2</div></div>
+  </div>
+
+  <h2>By asset</h2>
+  <table><tr><th>Asset</th><th>Calls</th><th>Amount</th><th>USD</th></tr><tr><td>XLM</td><td>1</td>
+        <td>0.8449800</td><td>$0.1000</td></tr><tr><td>TUSDC</td><td>1</td>
+        <td>0.2500000</td><td>$0.2500</td></tr></table>
+
+  <h2>By resource</h2>
+  <table><tr><th>Resource</th><th>Calls</th><th>USD</th></tr><tr><td class="mono">/v1/market/BTC</td><td>1</td><td>$0.1000</td></tr><tr><td class="mono">/v1/deep/BTC</td><td>1</td><td>$0.2500</td></tr></table>
+
+  <h2>Latest receipts</h2>
+  <table><tr><th>Time (UTC)</th><th>Resource</th><th>Paid</th><th>Transaction</th><th>Payer</th><th>Ledger</th></tr><tr>
+        <td class="mono">2026-12-10 15:41:43</td>
+        <td>/v1/deep/BTC</td>
+        <td>0.2500000 TUSDC</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/687e60fddc09c48a69b2fb9fea809919676fbb29180caa010db7977557125075" rel="noreferrer">687e60fd…5075</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6178729</td>
+      </tr><tr>
+        <td class="mono">2026-12-10 15:41:34</td>
+        <td>/v1/market/BTC</td>
+        <td>0.8449800 XLM</td>
+        <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/5210b171c6e7125494095d42e02496caeeee6afdf7ba6decec29df5bf016fd99" rel="noreferrer">5210b171…fd99</a></td>
+        <td class="mono">GDDQ5H6W…DCET</td>
+        <td>6178727</td>
+      </tr></table>
+
+  <footer>Every row is a Stellar payment. Re-check them independently with <span class="mono">npm run audit</span>
+  (it re-reads each transaction from Horizon). Log: <span class="mono">2026-12-10T15:41:34.419Z</span> → <span class="mono">2026-12-10T15:41:43.289Z</span>.</footer>
+</main></body></html>

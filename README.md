@@ -79,6 +79,7 @@ npm run accounts      # optional: keep payer/merchant keys in .keys/ (0600, git-
 npm run assets        # optional: create the TUSDC issuer and fund the payer with 1,000 TUSDC
 npm run demo          # end to end on testnet: two assets, real payments, real receipts
 npm run serve         # keep the meter up on :8791 and browse the dashboard
+npm run dashboard     # write docs/index.html (a static snapshot of the receipt log)
 npm run audit         # re-read every receipt in receipts.jsonl from Horizon
 ```
 
@@ -155,7 +156,7 @@ cache only refreshes when stale).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | `npm test` 35/35 · `npm run demo` prints real testnet payments in two assets · `npm run audit` confirms 2/2 from Horizon |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` · `npm test` 35/35 · `npm run demo` prints real testnet payments in two assets · `npm run audit` confirms 2/2 from Horizon |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
