@@ -41,10 +41,17 @@ async function coinbaseSpot(symbol, fetchImpl, timeoutMs) {
 }
 
 /**
- * createRateDesk({ fallback, symbols, fetchImpl, ttlMs, now })
+ * createRateDesk({ fallback, symbols, fetchImpl, ttlMs, now, maxSpreadPct })
  *   fallback: { XLM: 0.35, TUSDC: 1 }   USD per unit, used when the feed is down
  *   symbols:  assets to price from the feed (default ['XLM'])
- * rateFor(symbol) -> { rate, source: 'feed'|'fallback', ageSeconds }
+ *   maxSpreadPct: how far the oracle and the spot feed may disagree (default 10)
+ * rateFor(symbol) -> { rate, source, ageSeconds, crossCheck? }
+ *
+ * Cross-check: when the oracle answers, the public spot feed is asked the same
+ * question (best effort — its failure never fails the quote). If the two disagree by
+ * more than `maxSpreadPct`, the quote uses the lower of them, so the meter never
+ * undercharges because a feed is wrong, and `/health` says `disputed: true` with both
+ * numbers so a buyer can decide for themselves.
  */
 export function createRateDesk({
   fallback = {},
@@ -53,6 +60,7 @@ export function createRateDesk({
   fetchImpl = globalThis.fetch,
   ttlMs = DEFAULT_TTL_MS,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxSpreadPct = 10,
   now = () => Date.now(),
 } = {}) {
   const cache = new Map(); // symbol -> { rate, at, source }
@@ -65,20 +73,38 @@ export function createRateDesk({
         const current = cache.get(symbol);
         if (fresh(current)) continue;
         try {
-          if (oracle) {
-            const quoted = await oracle(symbol); // { rate, timestamp?, contractId? }
-            const rate = Number(quoted?.rate);
-            if (!Number.isFinite(rate) || rate <= 0) throw new Error('oracle: bad rate');
-            cache.set(symbol, {
-              rate,
-              at: now(),
-              source: 'oracle',
-              oracleAt: quoted.timestamp ?? null,
-              contractId: quoted.contractId ?? null,
-            });
-            continue;
+          if (!oracle) throw new Error('no oracle');
+          const quoted = await oracle(symbol); // { rate, timestamp?, contractId? }
+          const oracleRate = Number(quoted?.rate);
+          if (!Number.isFinite(oracleRate) || oracleRate <= 0) throw new Error('oracle: bad rate');
+
+          // Best effort: a second, independent price for the same asset.
+          let spot = null;
+          try {
+            spot = await coinbaseSpot(symbol, fetchImpl, timeoutMs);
+          } catch {
+            spot = null; // no second opinion is not a reason to refuse a quote
           }
-          throw new Error('no oracle');
+          const crossCheck = spot
+            ? {
+                spot,
+                spreadPct: Number((Math.abs(oracleRate - spot) / spot * 100).toFixed(3)),
+                disputed: Math.abs(oracleRate - spot) / spot * 100 > maxSpreadPct,
+              }
+            : null;
+          // Quoting the lower of the two is the conservative side: the buyer pays a
+          // little more of the asset, never less than the merchant asked in USD.
+          const effective = crossCheck?.disputed ? Math.min(oracleRate, crossCheck.spot) : oracleRate;
+          cache.set(symbol, {
+            rate: effective,
+            oracleRate,
+            at: now(),
+            source: 'oracle',
+            oracleAt: quoted.timestamp ?? null,
+            contractId: quoted.contractId ?? null,
+            crossCheck,
+          });
+          continue;
         } catch {
           // fall through to the HTTP feed
         }
@@ -88,7 +114,7 @@ export function createRateDesk({
         } catch {
           // Keep the last good value but let its age show; a stale number that is
           // labelled stale is better than no quote at all.
-          if (!current) cache.set(symbol, { rate: fallback[symbol], at: 0, source: 'fallback' });
+          if (!current) cache.set(symbol, { rate: fallback[symbol], at: null, source: 'fallback' });
         }
       }
       return this.rates();
@@ -100,9 +126,11 @@ export function createRateDesk({
         return {
           rate: entry.rate,
           source: entry.source,
-          ageSeconds: Math.round((now() - entry.at) / 1000),
+          ageSeconds: entry.at == null ? null : Math.round((now() - entry.at) / 1000),
           oracleAt: entry.oracleAt ?? undefined,
           contractId: entry.contractId ?? undefined,
+          oracleRate: entry.oracleRate ?? undefined,
+          crossCheck: entry.crossCheck ?? undefined,
         };
       }
       const rate = fallback[symbol];

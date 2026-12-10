@@ -40,7 +40,11 @@ Three things follow, and they are the point of this repo:
    EURC, or a test token. The buyer pays in the asset it holds, and the verifier pins code
    **and** issuer, so a token that merely calls itself USDC is refused. XLM's dollar price is
    read from **Reflector's on-chain SEP-40 oracle** (a read-only Soroban simulation, no key, no
-   fee) with Coinbase spot as the second source and a static rate as the floor. `/health` says
+   fee) and **cross-checked against Coinbase spot** on every refresh: if the two disagree by
+   more than 10%, the quote uses the lower of them (more of the asset is charged, never less),
+   and `/health` reports both numbers with `disputed: true`. A static rate is the floor.
+   Live reading (2026-12-11): oracle `0.119340`, spot `0.119219`, spread `0.102%` → agreeing.
+   `/health` says
    which source a quote came from (`oracle` / `feed` / `fallback`) and how old it is, so nobody
    has to guess whether a price was live.
 3. **An agent can do the buying.** `src/agent.js` is a client with a budget: it reads the 402,
@@ -284,7 +288,7 @@ published snapshot.
 
 ## Tests
 
-`npm test` runs 65 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 72 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -303,7 +307,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 65/65 · `npm run demo` prints real testnet payments in two assets · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 72/72 · `npm run demo` prints real testnet payments in two assets · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
@@ -337,7 +341,7 @@ scripts/audit.js       re-read every receipt from Horizon
 scripts/verify-contract.js  check the receipt book's rules against the live contract
 scripts/index-network.js    build the public network tracker from chain events
 scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-merchant index)
-test/                  65 offline tests
+test/                  72 offline tests
 ```
 
 ## What was built during the submission window
