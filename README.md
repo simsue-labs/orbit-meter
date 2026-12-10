@@ -488,7 +488,7 @@ goods secret serves them from something that can check the receipt, which is wha
 
 ## Tests
 
-`npm test` runs 140 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 141 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -507,7 +507,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 140/140 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 21/21 from Horizon · `npm run verify:contract` 4/4 against the live **v3** contract (`e81e2d84…`, duplicate/zero/foreign-writer all refused) · `npm run network` indexes 6 paid calls across two independent merchants plus 61 committed prices (5 settled) |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 141/141 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 21/21 from Horizon · `npm run verify:contract` 4/4 against the live **v3** contract (`e81e2d84…`, duplicate/zero/foreign-writer all refused) · `npm run network` indexes 6 paid calls across two independent merchants plus 61 committed prices (5 settled) |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
@@ -595,7 +595,10 @@ Not finished, and not claimed:
 - the oracle read is a single contract call on the testnet feed; there is no caching of the
   oracle value beyond the 60 s desk cache and no check against a second oracle.
 - prices other than XLM (USDC, EURC, TUSDC) are treated as dollars at par, which is right for
-  a stablecoin to within the peg and wrong for EURC on a big move.
+  a stablecoin to within the peg and wrong for EURC on a big move. A second test token (TEURC)
+  is issued on testnet and held by the demo payer, but the demo's menu still shows two legs on
+  purpose: pricing a euro at par would be a mispriced euro. The menu itself is tested with three
+  legs, and adding the fourth is a one-line change once a euro rate has a source.
 
 ## Roadmap
 

@@ -603,3 +603,16 @@ test('the cheapest affordable price wins, and the rest are kept as candidates', 
   assert.equal(chosen.asset.symbol, 'TUSDC');
   assert.equal(candidates.length, 2);
 });
+
+test('a three-asset menu prices every leg and names each one the same way back', () => {
+  const TEURC = { type: 'credit_alphanum4', code: 'TEURC', issuer: 'GISSUER_T', symbol: 'TEURC' };
+  const options = quoteOptions({ usd: 0.25, assets: [XLM, TUSDC, TEURC], rates: { XLM: 0.5, TUSDC: 1, TEURC: 1 } });
+  assert.deepEqual(options.map((o) => assetLabel(o.asset)), ['XLM', 'TUSDC', 'TEURC']);
+  // 0.25 USD buys 0.5 XLM at $0.50, and 0.25 of a dollar-par token.
+  assert.equal(options[0].amount, '0.5000000');
+  assert.equal(options[1].amount, '0.2500000');
+  assert.equal(options[2].amount, '0.2500000');
+  // A buyer names the leg it paid; a menu of three still resolves by label.
+  for (const label of ['XLM', 'TUSDC', 'TEURC']) assert.equal(pickOption(options, label).ok, true);
+  assert.equal(pickOption(options, 'EURC').reason, 'asset_not_quoted:EURC');
+});
