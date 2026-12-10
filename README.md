@@ -210,7 +210,30 @@ Environment: `HORIZON_URL` (default `https://horizon-testnet.stellar.org`), `POR
 `USD_PRICE`, `USD_PREMIUM`, `XLM_USD` (USD per XLM used for the quote), `DEMO_ISSUER`,
 `RECEIPT_LOG`, `QUOTE_TTL_MS`, `RECEIPT_TTL_MS`, `USDC_ISSUER`, `EURC_ISSUER`.
 
-## Evidence from a real run (testnet, 2026-12-11 00:36 KST)
+## Evidence from the newest run (testnet, 2026-12-11 04:37 KST, `npm run demo:v3`)
+
+This is the committed-price path: each 402 writes its price to Stellar first, and the paid
+call is booked by `settle_quote` (the payments and settles are two `stellar.expert` links away).
+
+```
+402      2 option(s): 0.8395286 XLM | 0.1000000 TUSDC  memo "6f449c08a95cee6f"
+PAY      sent 0.8395286 XLM with memo "6f449c08a95cee6f" -> 396dbd19b29a77fc…
+[quote-book] settle 6f449c08a95cee6f_native tx d431a33f6c83beaa…
+DATA     http 200 | BTC $47371.13 USD (coinbase-spot) | paid 0.8395286 XLM @ ledger 6181544 (3 conf)
+REPLAY   same hash again -> http 402 "receipt_already_spent"
+PAY-2    sent 0.2500000 TUSDC with the same quote's memo -> 6a3b3f428ba9356a…
+[quote-book] settle 6e9965be3a38194b_tusdc tx b03fc634cea4c5c7…
+DATA-2   http 200 | paid 0.2500000 TUSDC @ ledger 6181553
+MEMO     payment memo "not-the-nonce" vs quote -> http 402 "memo_mismatch:not-the-nonce"
+UNDERPAY asked 0.8395286 XLM, sent 0.8395285 -> http 402 "underpaid:0.8395285"
+STATS    25 paid calls, $4.1500, 1 payer(s)
+```
+
+`npm run quotes -- --all` then re-reads all four quote-linked calls: **4/4 OK**. `npm run audit`
+re-reads every receipt: **25/25 confirmed**. The transcript below is the same walkthrough from
+before v3, kept because it is what the 2:28 video shows.
+
+## Evidence from the earlier run (testnet, 2026-12-11 00:36 KST)
 
 > The `DATA` line below is from the run before the market feed was wired in (it says
 > `spot … XLM`); the same command now prints the live quote instead — see
