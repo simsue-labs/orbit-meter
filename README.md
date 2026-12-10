@@ -233,6 +233,11 @@ On-chain references:
 
 ## The on-chain receipt book
 
+Re-verified against the deployed contract on 2026-12-11 03:14 KST — `npm run verify:contract`,
+**4/4**: a record moves the total by exactly its amount (`c15a7680…`), the same ledger cannot be
+counted twice (`Error(Contract, #1)`), a zero amount is refused (#2), and another account's
+record attempt fails on `require_auth` (`dea3eebb…`, FAILED).
+
 `contracts/orbit-receipt` is Rust/Soroban. It holds one number per resource and one marker per
 (payer, resource) pair, so a merchant can answer "how much did this endpoint sell, to how many
 paying addresses" without trusting its own database.
