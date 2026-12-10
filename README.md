@@ -33,7 +33,12 @@ Three things follow, and they are the point of this repo:
    drops any asset it does not hold or any price above its per-call ceiling, picks the cheapest
    of the rest by USD, pays, retries until the ledger closes, and reads the data. `npm run agent`
    runs it against the meter end to end.
-4. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
+4. **The tally lives on chain too.** `contracts/orbit-receipt` is a Soroban contract
+   (`CDNT3F7X2U3RPPQC2VFTW3CBEJ7YVW7X6ILHZRY626D3T6ZZ7E6CUFEU` on testnet) where the merchant
+   records each paid call: `record(payer, resource, amount, ledger)` behind `require_auth` of
+   the merchant, keyed by ledger so the same payment cannot be counted twice. `total()`,
+   `calls()` and `payers()` are readable by anyone — a contract, a dashboard, a buyer.
+5. **The numbers are auditable.** Every served call is appended to `receipts.jsonl`; `/stats`
    and the dashboard are computed from it, and `npm run audit` re-reads every line from
    Horizon. A merchant can show a buyer (or a judge) the same numbers the page shows.
 
@@ -90,6 +95,7 @@ npm run demo          # end to end on testnet: two assets, real payments, real r
 npm run serve         # keep the meter up on :8791 and browse the dashboard
 npm run agent         # an agent with a $0.15/call budget buys one call, then refuses a dearer one
 npm run dashboard     # write docs/index.html (a static snapshot of the receipt log)
+ONCHAIN_RECEIPTS=1 npm run demo   # also write each call into the Soroban receipt book
 npm run audit         # re-read every receipt in receipts.jsonl from Horizon
 ```
 
@@ -158,6 +164,37 @@ On-chain references:
 - payer: `GDDQ5H6WCAQ2OGP44R3KFM7RZVYH2Z3XO36I4HDR6M33RRWGQYB2DCET`
 - TUSDC issuer: `GCKOMCBS7K6XXUWJVQSBL57D3X3755KSIYQN4XEW6UYAVODCOUQJEI6H`
 
+## The on-chain receipt book
+
+`contracts/orbit-receipt` is Rust/Soroban. It holds one number per resource and one marker per
+(payer, resource) pair, so a merchant can answer "how much did this endpoint sell, to how many
+paying addresses" without trusting its own database.
+
+```bash
+# build (needs Rust; the SDK insists on the stellar-cli build path)
+rustup target add wasm32v1-none
+cd contracts/orbit-receipt
+STELLAR_CLI_VERSION=30.0.0 cargo build --release --target wasm32v1-none
+
+# deploy + write one receipt + read it back (testnet, uses .keys/merchant.secret)
+cd ../..
+node scripts/deploy-receipt-contract.js <path to orbit_receipt.wasm>
+```
+
+Deployed on testnet:
+
+- contract `CDNT3F7X2U3RPPQC2VFTW3CBEJ7YVW7X6ILHZRY626D3T6ZZ7E6CUFEU`
+- create: <https://stellar.expert/explorer/testnet/tx/f9c102887c3e3e33d8dad5d93d4bf898197eb73524ce2876908f76af07fb98ba>
+- `init`: <https://stellar.expert/explorer/testnet/tx/cce5160ff8de88c3452de469820601058e3b45c552bef39addcb4be0c689f097>
+- first `record`: <https://stellar.expert/explorer/testnet/tx/dbc1948d886a0ca1d701d37f43d5b1bbfad634ad348c94d2883fa77534963acf>
+- a later `record` written by the meter itself during `ONCHAIN_RECEIPTS=1 npm run demo`:
+  <https://stellar.expert/explorer/testnet/tx/c0ded29d42fdf960bc24c598a531d4ae718adb97be39a58409e1d393f527fd31>
+  (read back: `total("market_BTC") = 8469387` stroops, which is the payment that call was served for)
+
+What the contract does **not** do: it does not verify the payment. The meter verifies against
+Horizon first and then records; `require_auth` keeps the book writable only by the merchant, and
+`npm run audit` re-checks every recorded transaction against the chain.
+
 ## Tests
 
 `npm test` runs 44 cases with `node --test` and **no network**; the Horizon client and the
@@ -191,6 +228,8 @@ src/stellar-pay.js     amounts, asset matching, the Horizon verifier
 src/assets.js          issuer-pinned asset registry, USD desk, stroop arithmetic
 src/rates.js           USD rates: on-chain oracle, then public feed, then a labelled fallback
 src/reflector.js       reads XLM/USD from Reflector's SEP-40 contract by simulation
+src/receipt-book.js    writes each served call into the on-chain receipt book
+contracts/orbit-receipt/  Rust/Soroban receipt book (the public tally)
 src/meter.js           HTTP 402 server, quote menu, receipt store, /stats, dashboard
 src/receipts.js        append-only JSONL receipt log + aggregates
 src/dashboard.js       the HTML page (no framework, no build step)
@@ -223,6 +262,7 @@ Not finished, and not claimed:
 - only classic `payment` operations are verified; Soroban token transfers and contract calls
   are not.
 - there is no facilitator endpoint yet: the buyer talks to the meter directly.
+- the on-chain book records what the meter tells it; it is not a light client of the payments.
 - the oracle read is a single contract call on the testnet feed; there is no caching of the
   oracle value beyond the 60 s desk cache and no check against a second oracle.
 - prices other than XLM (USDC, EURC, TUSDC) are treated as dollars at par, which is right for

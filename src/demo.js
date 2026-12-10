@@ -14,6 +14,7 @@ import { createReceiptLog } from './receipts.js';
 import { fromStroops } from './assets.js';
 import { createRateDesk } from './rates.js';
 import { readPrice } from './reflector.js';
+import { createReceiptBook } from './receipt-book.js';
 
 const H = new Horizon.Server(process.env.HORIZON_URL || 'https://horizon-testnet.stellar.org');
 const PORT = Number(process.env.PORT || 8791);
@@ -108,6 +109,19 @@ async function main() {
   }
 
   const receiptLog = createReceiptLog({ file: RECEIPT_LOG });
+  // Optional: also write each call into the on-chain receipt book. Off unless
+  // asked for, because it spends a fee and a ledger round-trip per call.
+  let receiptBook = null;
+  if (process.env.ONCHAIN_RECEIPTS === '1') {
+    try {
+      const contractId =
+        process.env.RECEIPT_CONTRACT || fs.readFileSync('.keys/receipt_contract.id', 'utf8').trim();
+      receiptBook = createReceiptBook({ contractId, signer: merchant, log: (l) => console.log(l) });
+      console.log(`onchain  receipts book ${contractId}`);
+    } catch (err) {
+      console.log(`onchain  (skipped: ${err.message})`);
+    }
+  }
   const verifier = createStellarVerifier({ minConfirmations: 2 });
   const server = createServer({
     verifier,
@@ -116,6 +130,7 @@ async function main() {
     usdPrice: USD_PRICE,
     usdPremiumPrice: USD_PREMIUM,
     rateDesk,
+    receiptBook,
     receiptLog,
   });
   await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
@@ -176,6 +191,13 @@ async function main() {
       console.log(`         ${asset.padEnd(6)} ${v.calls} call(s)  ${v.amount.toFixed(7)}  $${v.usd.toFixed(4)}`);
     }
     console.log(`DASH     ${base}/  (HTML)   ${base}/stats (JSON)`);
+
+    if (receiptBook) {
+      // The book is written after the response, so give the last record a moment.
+      await new Promise((r) => setTimeout(r, 12000));
+      const onchain = await receiptBook.total('/v1/market/BTC').catch(() => null);
+      console.log(`BOOK     total for market_BTC on chain: ${onchain}`);
+    }
 
     console.log('\nEverything above happened on Stellar testnet; the hashes are public.');
     console.log(`https://stellar.expert/explorer/testnet/tx/${tx1}`);

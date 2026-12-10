@@ -232,6 +232,7 @@ export function createServer({
   premiumPrice = '2.00',
   offers = null,
   rateDesk = null,
+  receiptBook = null,
   usdPrice = 0.1,
   usdPremiumPrice = 0.25,
   receiptLog = null,
@@ -334,6 +335,18 @@ export function createServer({
     }
 
     const receipt = verdict.receipt;
+    if (receiptBook) {
+      // The buyer has already paid and is waiting for data: record on-chain without
+      // holding the response, and never fail the call because a record failed.
+      receiptBook
+        .record({
+          resource,
+          payer: receipt.from,
+          amountStroops: toStroops(receipt.amount),
+          ledger: receipt.ledger,
+        })
+        .catch((err) => log(`[receipt-book] record failed: ${err.message}`));
+    }
     if (receiptLog) {
       receiptLog.append({
         payee,
