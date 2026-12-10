@@ -191,6 +191,22 @@ Deployed on testnet:
   <https://stellar.expert/explorer/testnet/tx/c0ded29d42fdf960bc24c598a531d4ae718adb97be39a58409e1d393f527fd31>
   (read back: `total("market_BTC") = 8469387` stroops, which is the payment that call was served for)
 
+The rules are checked against the live contract, not a mock (`node scripts/verify-contract.js`):
+
+```
+contract CDNT3F7X2U3RPPQC2VFTW3CBEJ7YVW7X6ILHZRY626D3T6ZZ7E6CUFEU
+PASS     record is accepted and moves the total by exactly the amount — 200 -> 300 (tx 1e6124d86377…)
+PASS     the same ledger cannot be counted twice — HostError: Error(Contract, #1)
+PASS     a zero amount is refused — HostError: Error(Contract, #2)
+PASS     another account cannot record on this book — tx 650c138d8d7f… FAILED
+4 passed, 0 failed
+```
+
+Two things that script taught us, and that a mock would have hidden: Soroban simulation runs in
+*recording* mode, where a missing signature is recorded rather than rejected, so the auth rule
+only fails on submission; and a contract-level error surfaces in simulation as
+`Error(Contract, #n)`, which is why the error codes are part of the contract's API.
+
 What the contract does **not** do: it does not verify the payment. The meter verifies against
 Horizon first and then records; `require_auth` keeps the book writable only by the merchant, and
 `npm run audit` re-checks every recorded transaction against the chain.
@@ -241,6 +257,7 @@ scripts/make-accounts.js     create/persist the demo's testnet accounts
 scripts/setup-demo-assets.js create the TUSDC issuer, trustlines, and float
 scripts/serve.js       run the meter as a merchant would (dashboard + /stats + /v1)
 scripts/audit.js       re-read every receipt from Horizon
+scripts/verify-contract.js  check the receipt book's rules against the live contract
 test/                  44 offline tests
 ```
 
