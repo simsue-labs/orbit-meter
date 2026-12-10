@@ -30,7 +30,7 @@ command or transaction hash that answers it.
 ```bash
 git clone https://github.com/simsue-labs/orbit-meter && cd orbit-meter && npm ci
 npm test                 # 141 tests, no network, no keys
-npm run audit            # 25/25 receipts re-read from Horizon (the log ships with the repo)
+npm run audit            # 27/27 receipts re-read from Horizon (the log ships with the repo)
 npm run quote:anchor     # commits a price, refuses a one-stroop-short payment, books the exact one
 ```
 
@@ -243,7 +243,7 @@ STATS    25 paid calls, $4.1500, 1 payer(s)
 ```
 
 `npm run quotes -- --all` then re-reads all four quote-linked calls: **4/4 OK**. `npm run audit`
-re-reads every receipt: **25/25 confirmed**. The transcript below is the same walkthrough from
+re-reads every receipt: **27/27 confirmed**. The transcript below is the same walkthrough from
 before v3, kept because it is what the 2:28 video shows.
 
 ## Evidence from the earlier run (testnet, 2026-12-11 00:36 KST)
@@ -285,8 +285,8 @@ STATS    15 paid calls, $2.5500, 1 payer(s)
 ```
 
 Every receipt in this run was re-read from Horizon (2026-12-11 03:10 KST), so the table on the
-dashboard is not taken on trust. `receipts.jsonl` ships with the repo (25 public testnet
-transactions), so a fresh clone can run `npm run audit` and get **25/25 confirmed** before running
+dashboard is not taken on trust. `receipts.jsonl` ships with the repo (27 public testnet
+transactions), so a fresh clone can run `npm run audit` and get **27/27 confirmed** before running
 anything else — no key, no demo, no account.
 
 XLM payment: <https://stellar.expert/explorer/testnet/tx/ffe99c3689c7b26cd415c95dc0e200fa062b1af725cf739dfbc479cd38496b60>
@@ -545,7 +545,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 141/141 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 25/25 from Horizon · `npm run verify:contract` 4/4 against the live **v3** contract (`e81e2d84…`, duplicate/zero/foreign-writer all refused) · `npm run network` indexes 6 paid calls across two independent merchants plus 98 committed prices (9 settled) |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 141/141 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 27/27 from Horizon · `npm run verify:contract` 4/4 against the live **v3** contract (`e81e2d84…`, duplicate/zero/foreign-writer all refused) · `npm run network` indexes 6 paid calls across two independent merchants plus 98 committed prices (9 settled) |
 | Innovation (25) | the memo nonce binding a payment to its quote; **a price committed on chain before the 402 goes out** (`open_quote`), settled only on an exact match and burned afterwards (`settle_quote`), with a quote being a fact about one book (contract error 4 across books); a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; **a signed webhook with a durable queue** so a shop with no Stellar code can receive a settlement it will not lose; and a **network tracker built from contract events**, now counting committed prices and the conversion between them, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |

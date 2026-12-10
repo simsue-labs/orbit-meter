@@ -80,8 +80,10 @@ try {
   // The same decision, with its reasons: a small budget and an empty wallet are
   // the two refusals a judge should be able to see rather than infer.
   const challenge = await (await fetch(`${base}/v1/deep/BTC`)).json();
-  const poor = explainChoice(challenge.accepts, { budgetUsd: 0.05, rates, held, maxUsd: 0.15 });
-  console.log(`DECIDE   /v1/deep/BTC with $0.05 left -> ${poor.chosen ? 'buy' : 'refuse'}`);
+  // Budget and ceiling are separate refusals: give it room under the ceiling ($0.50)
+  // so the budget ($0.05) is what refuses the $0.25 call, and the reason says so.
+  const poor = explainChoice(challenge.accepts, { budgetUsd: 0.05, rates, held, maxUsd: 0.5 });
+  console.log(`DECIDE   /v1/deep/BTC with $0.05 left (ceiling $0.50) -> ${poor.chosen ? 'buy' : 'refuse'}`);
   for (const r of poor.refusals) console.log(`         refused ${r.asset}: ${r.reason}${r.usd ? ` ($${r.usd} > $${r.budgetUsd ?? r.ceilingUsd})` : ''}`);
 
   const broken = explainChoice(challenge.accepts, { budgetUsd: 1, rates, held: new Set(), maxUsd: 1 });
