@@ -22,6 +22,9 @@ Every screenshot in it is the public page; every number is from the testnet run 
 video is rebuilt from stills and a script by `demo/build_video.py` (no screen recording), so
 it can be regenerated after any change.
 
+**In a hurry?** [`JUDGES.md`](JUDGES.md) maps each of the four judging questions to the file,
+command or transaction hash that answers it.
+
 ## Who it is for
 
 - **An API seller** (market data, model inference, an indexer, an RPC proxy) that wants to bill
@@ -428,7 +431,7 @@ goods secret serves them from something that can check the receipt, which is wha
 
 ## Tests
 
-`npm test` runs 103 cases with `node --test` and **no network**; the Horizon client and the
+`npm test` runs 104 cases with `node --test` and **no network**; the Horizon client and the
 price feed are injected. Every way a caller can lie about a payment has its own case — failed transaction,
 memo mismatch, payee swap, wrong asset (now reported as `asset_not_quoted`), underpayment by
 one stroop, one ledger of depth, stale transaction, transaction timestamped in the future,
@@ -447,7 +450,7 @@ amount beyond 2^53 (compared as an integer, never a float).
 
 | Criterion | Where to look |
 | --- | --- |
-| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 103/103 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 9/9 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 12 calls across two independent merchants |
+| Working product (30) | a published snapshot of the dashboard is in `docs/index.html` and of the network tracker in `docs/network.html` · `npm test` 104/104 · `npm run demo` prints real testnet payments in two assets · `npm run facilitator` settles two live payments through `POST /facilitator/settle` and is refused on replay · `npm run example:static-shop` buys an item from a serverless page over CORS and is refused the second settlement · `npm run serve` answers a paid call with live Coinbase spot data labelled with its source and age · `npm run audit` confirms 15/15 from Horizon · `npm run verify:contract` 4/4 against the live contract · `npm run network` indexes 13 calls across two independent merchants |
 | Innovation (25) | the memo nonce binding a payment to its quote; a multi-asset quote menu with issuer pinning; a receipt log that is re-derived from the chain; a **facilitator** that splits repeatable `verify` from once-only `settle` over a shared spent-book; and a **network tracker built from contract events**, so the volumes of unrelated merchants can be read without trusting any of them. The standard x402 `exact` scheme on Stellar covers Soroban SEP-41 tokens only — this covers classic assets |
 | Market fit (25) | an API seller bills agents per call without a subscription, and can prove its own revenue to a buyer or an auditor; a merchant that does not want to run Horizon logic can verify and settle through this facilitator; a market observer (or a judge of this hackathon) gets the whole ecosystem's x402 volume from one page |
 | Code quality (20) | one dependency, injected boundaries (Horizon, price feed), one test per refusal reason, `AGENTS.md` for the next developer |
@@ -486,7 +489,7 @@ scripts/seed-second-merchant.js  deploy a second merchant's book (proves cross-m
 scripts/facilitator-demo.js  live testnet proof of verify + settle (quote-bound and stateless)
 examples/merchant-without-horizon/  a shop with no Stellar code, settling through the facilitator
 examples/static-shop/  a shop that is one HTML file, buying over CORS (and its headless twin)
-test/                  103 offline tests
+test/                  104 offline tests
 ```
 
 ## What was built during the submission window

@@ -181,6 +181,15 @@ test('a quote survives a payment that has not reached finality, and is spent onc
   assert.equal(quotes.peek(memo).reason, 'quote_already_used');
 });
 
+test('a quote that has outlived its TTL is refused, not silently re-priced', async () => {
+  let t = 1_796_900_000_000;
+  const quotes = createQuoteStore({ ttlMs: 60_000, now: () => t });
+  const memo = quotes.issue({ resource: '/v1/market/BTC', priceStroops: 10_000_000n, asset: { type: 'native' } });
+  assert.equal(quotes.peek(memo).ok, true);
+  t += 60_001;
+  assert.equal(quotes.peek(memo).reason, 'quote_expired');
+});
+
 test('a quote is bound to the resource it was issued for', async () => {
   const quotes = createQuoteStore();
   const receipts = createReceiptStore();

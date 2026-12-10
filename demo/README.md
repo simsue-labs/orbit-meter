@@ -4,7 +4,7 @@
 It walks: the 402 quote → the payment carrying the memo → the refusals (replay, memo
 mismatch, underpayment) → finality (data only after 2 ledgers) → the dashboard →
 the network tracker built from contract events → one payment on the public explorer →
-the one-file static shop over CORS → 103 tests.
+the one-file static shop over CORS → 103 tests (104 as of 2026-12-11 03:15; the video was recorded just before the quote-expiry test was added).
 
 Nothing in it is a mock: the terminal frames are the transcript of the 2026-12-11 02:53 KST
 run (`STATS 15 paid calls, $2.5500`), and the three screenshots are the published pages
