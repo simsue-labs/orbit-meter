@@ -228,6 +228,13 @@ async function main() {
     }
 
     console.log('\nEverything above happened on Stellar testnet; the hashes are public.');
+    if (!quoteBook) {
+      console.log('The price in this run lived in the meter\'s memory. Run it again with');
+      console.log('  ONCHAIN_QUOTES=1 npm run demo');
+      console.log('to commit each price to Stellar before the 402 goes out (contract v3), and');
+      console.log('  npm run quotes -- --all');
+      console.log('to re-check those calls against the chain.');
+    }
     console.log(`https://stellar.expert/explorer/testnet/tx/${tx1}`);
   } finally {
     await new Promise((r) => server.close(r));
