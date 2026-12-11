@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-10T19:34:43.824Z",
+  "generatedAt": "2026-12-11T01:47:03.952Z",
   "rpc": "https://soroban-testnet.stellar.org",
-  "latestLedger": 6181526,
+  "latestLedger": 6185994,
   "pagesScanned": 1,
   "merchants": [
     {
@@ -14,52 +14,15 @@
     }
   ],
   "network": {
-    "generatedAt": "2026-12-10T19:34:43.824Z",
-    "merchants": [
-      {
-        "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
-        "label": "Orbit Meter (testnet)",
-        "calls": 1,
-        "totalByAsset": {
-          "native": "100"
-        },
-        "payers": 1,
-        "resources": [
-          {
-            "resource": "verify_probe",
-            "calls": 1,
-            "totalByAsset": {
-              "native": "100"
-            },
-            "payers": 1
-          }
-        ],
-        "firstLedger": 6180543,
-        "lastLedger": 6180543,
-        "lastClosedAt": "2026-12-10T18:12:46Z"
-      }
-    ],
+    "generatedAt": "2026-12-11T01:47:03.952Z",
+    "merchants": [],
     "totals": {
-      "merchants": 1,
-      "calls": 1,
-      "distinctPayers": 1,
-      "byAsset": {
-        "native": "100"
-      },
-      "resources": 1
+      "merchants": 0,
+      "calls": 0,
+      "distinctPayers": 0,
+      "byAsset": {},
+      "resources": 0
     }
   },
-  "records": [
-    {
-      "contractId": "CDBYJXSY6YEJLCIOW7Z43EHGPZL6TEU2NIBQ3A254UNMV33PELDPO4DG",
-      "resource": "verify_probe",
-      "asset": "native",
-      "payer": "GAJD5UCZ6ECZHOHIDRLU47OMROKV6BHLZK7VNNIQRYLW764D6AGLLO5P",
-      "amount": "100",
-      "ledger": 6180543,
-      "closedAt": "2026-12-10T18:12:46Z",
-      "txHash": "c15a76800f7c24a3c6245ea24832996d3c4d08c092bec9ad7794136cda633f5f",
-      "eventId": "0026545230056570880-0000000000"
-    }
-  ]
+  "records": []
 }
